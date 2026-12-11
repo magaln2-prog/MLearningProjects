@@ -1,7 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
 import ProjectHeader from '../../components/ProjectHeader.astro';
-import Tiles from '../../components/Tiles.astro';
+import Glance from '../../components/Glance.astro';
+import Callout from '../../components/Callout.astro';
 import Toc from '../../components/Toc.astro';
 import Chart from '../../components/Chart.astro';
 import Figure from '../../components/Figure.astro';
@@ -63,12 +64,15 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
     folder={P}
   />
 
-  <Tiles items={[
-    { label: 'Dataset', value: '398 cars, 7 features', note: `${counts.train} train / ${counts.validation} validation / ${counts.test} test` },
-    { label: 'Selected network', value: `${selected.model.replace(' (selected)', '')} units`, note: 'lower validation error' },
-    { label: 'Selected network test error (RMSE)', value: `${selected.test_RMSE.toFixed(2)} MPG` },
-    { label: 'Linear regression test error (RMSE)', value: `${linTest.test_RMSE.toFixed(2)} MPG` },
-  ]} />
+  <Glance
+    stats={[
+      { value: `${selected.test_RMSE.toFixed(2)} MPG`, label: 'test error (RMSE), 32-unit network' },
+      { value: `${linTest.test_RMSE.toFixed(2)} MPG`, label: 'test error (RMSE), linear regression' },
+      { value: `${Math.round((1 - selected.test_RMSE / linTest.test_RMSE) * 100)}%`, label: 'lower error for the network' },
+    ]}
+    answer={`The network beat linear regression on both validation and test, and it keeps up with high-MPG cars where the straight line flattens out. Choosing between the 8- and 32-unit networks is a near tie (${dVal.toFixed(3)} MPG apart).`}
+    data={`398 cars from model years 1970–82, 7 features. ${counts.train} for training, ${counts.validation} for validation, ${counts.test} held out for the test.`}
+  />
 
   <Toc items={[['setup', 'Set up the experiment'], ['train', 'Train both networks'], ['select', 'Pick a network using the validation set'], ['test', 'Test once on unseen cars'], ['errors', 'Look at the biggest errors'], ['limits', 'Which model to choose, and how sure'], ['reproduce', 'Reproduce']]} />
 
@@ -78,8 +82,8 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
     Missing horsepower values were filled with the training median, numeric features were standardized using training statistics only,
     and the car's origin was one-hot encoded. That gives 9 inputs. The row indices are saved, so every model sees exactly the same cars.
   </p>
-  <div class="block analysis">
-    <h3>Why each preprocessing step</h3>
+  <details class="more analysis">
+    <summary>Why each preprocessing step</summary>
     <ul>
       <li><b>Median for missing horsepower (92.0):</b> the median is less affected by unusually powerful cars than the mean.</li>
       <li><b>Standardizing:</b> puts features with very different units (pounds, cubic inches, seconds) on the same scale for gradient-based training.</li>
@@ -91,7 +95,7 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
       After preprocessing, the training columns have mean 0 and standard deviation 1. The validation columns are slightly off zero (about −0.16 to 0.09), which is
       expected because they reuse the training statistics. No missing values remain.
     </p>
-  </div>
+  </details>
   <div class="block">
     <DataTable
       headers={['Setting', 'Value']}
@@ -107,8 +111,8 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
       numeric={[]}
     />
   </div>
-  <div class="block">
-    <h3>Counting the parameters</h3>
+  <details class="more">
+    <summary>Counting the parameters</summary>
     <p class="howto">Counted by hand and checked against the PyTorch model summary. Each layer has one weight per input–output connection, plus one bias per output.</p>
     <DataTable
       headers={['Network', 'Hidden layer', 'Output layer', 'Total']}
@@ -119,17 +123,19 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
       <b>A note on the baseline:</b> the three origin columns always sum to 1, which duplicates the intercept. scikit-learn's least-squares solver still returns
       a valid fit, so the predictions are unaffected.
     </p>
-  </div>
+  </details>
 
   <h2 id="train">2. Train both networks</h2>
   <p>
     After every epoch, both networks were scored on the training and validation sets, in evaluation mode and without gradient tracking.
   </p>
+  <Callout kind="prediction">
   <p>
-    <b>Prediction before running:</b> going from 8 to 32 units mostly adds room to memorize, since 238 training cars is not much for 353 parameters. The data
+    Going from 8 to 32 units mostly adds room to memorize, since 238 training cars is not much for 353 parameters. The data
     contains noise that no model can predict, and the extra parameters could end up fitting that noise instead of real patterns. I expected overfitting: the 32-unit
     network should reach a lower training loss but a higher validation RMSE.
   </p>
+  </Callout>
   <div class="block">
     <h3>Learning curves</h3>
     <p class="howto">
@@ -176,8 +182,7 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
     />
     <p class="note-muted">The selected network is in bold.</p>
   </div>
-  <div class="block analysis">
-    <h3>Did the prediction hold?</h3>
+  <Callout kind="outcome" verdict="Partly held">
     <p>
       <b>The first part did:</b> the 32-unit network reached a lower training error ({val[1].train_RMSE.toFixed(3)} vs. {val[0].train_RMSE.toFixed(3)} MPG RMSE).
       <b>The second part did not:</b> instead of a higher validation RMSE, it scored slightly lower ({val[1].val_RMSE.toFixed(3)} vs. {val[0].val_RMSE.toFixed(3)} MPG).
@@ -189,7 +194,7 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
       But the 32-unit network's validation loss never clearly rose; its lowest point came at epoch {best(32).epoch}. Overall, the larger network fits the training data
       more closely without clearly overfitting within 200 epochs.
     </p>
-  </div>
+  </Callout>
 
   <h2 id="test">4. Test once on unseen cars</h2>
   <p>With all settings frozen, the selected network and the linear regression baseline were each evaluated once on the {counts.test} test cars.</p>
@@ -216,6 +221,17 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
   </div>
   <div class="block analysis">
     <h3>Which result is stronger</h3>
+    <DataTable
+      headers={['Error (MPG)', '8-unit network', '32-unit network (selected)', 'Linear regression']}
+      rows={[
+        ['Validation RMSE', val[0].val_RMSE.toFixed(3), val[1].val_RMSE.toFixed(3), val[2].val_RMSE.toFixed(3)],
+        ['Validation MAE', val[0].val_MAE.toFixed(3), val[1].val_MAE.toFixed(3), val[2].val_MAE.toFixed(3)],
+        ['Test RMSE', '—', selected.test_RMSE.toFixed(3), linTest.test_RMSE.toFixed(3)],
+        ['Test MAE', '—', selected.test_MAE.toFixed(3), linTest.test_MAE.toFixed(3)],
+      ]}
+      numeric={[1, 2, 3]}
+    />
+    <p class="note-muted">Only the selected network was tested, so the 8-unit network has no test score.</p>
     <p>
       The clearer result is the comparison with the baseline, not the one between the two networks. The selected network beat linear regression on validation
       ({val[1].val_RMSE.toFixed(3)} vs. {val[2].val_RMSE.toFixed(3)} MPG, about {Math.round((1 - val[1].val_RMSE / val[2].val_RMSE) * 100)}% lower), and the advantage held

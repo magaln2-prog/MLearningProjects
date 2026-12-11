@@ -1,0 +1,12 @@
+---
+// Summary box at the top of each project page: headline numbers, then the short answer.
+interface Props { stats: { value: string; label: string }[]; answer: string; data: string }
+const { stats, answer, data } = Astro.props;
+---
+<section class="glance" aria-label="At a glance">
+  <div class="stats">
+    {stats.map((s) => <div><span class="big">{s.value}</span><span class="stat-label">{s.label}</span></div>)}
+  </div>
+  <p class="answer"><b>Short answer:</b> {answer}</p>
+  <p class="data"><b>Data:</b> {data}</p>
+</section>

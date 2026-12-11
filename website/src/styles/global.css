@@ -129,3 +129,27 @@ dl.facts dd { margin: 0; }
 .analysis p { margin: 12px 0 0; }
 .analysis ul, .analysis ol { margin: 8px 0 0; padding-left: 22px; max-width: 72ch; }
 .analysis li { margin: 4px 0; }
+
+/* ---------- at a glance ---------- */
+.glance { margin: 28px 0 0; border: 1px solid #000; padding: 18px 20px; }
+.glance .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px 28px; }
+.glance .big { display: block; font-size: 2rem; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.glance .stat-label { display: block; font-size: 13.5px; line-height: 1.4; color: var(--text-secondary); margin-top: 4px; }
+.glance .answer { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--border); }
+.glance .data { margin: 6px 0 0; font-size: 14px; color: var(--text-secondary); }
+.glance .data b { color: #000; font-weight: 600; }
+
+/* ---------- optional detail, folded away ---------- */
+details.more { margin: 20px 0 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 10px 0; }
+details.more > summary { cursor: pointer; font-weight: 600; }
+details.more > summary span { font-weight: 400; color: var(--text-secondary); }
+details.more[open] > summary { margin-bottom: 4px; }
+details.more > :not(summary):first-of-type { margin-top: 8px; }
+
+/* ---------- prediction / outcome pair ---------- */
+.callout { margin: 20px 0 0; padding: 12px 16px; border: 1px dashed #000; }
+.callout.outcome { border-style: solid; }
+.callout p { margin: 6px 0 0; }
+.callout .tag { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); }
+.callout .verdict { margin-left: 10px; padding: 1px 7px; border: 1px solid #000; color: #000; letter-spacing: .04em; }
+.compare { margin: 16px 0 0; }

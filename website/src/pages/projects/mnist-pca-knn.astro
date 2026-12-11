@@ -1,7 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
 import ProjectHeader from '../../components/ProjectHeader.astro';
-import Tiles from '../../components/Tiles.astro';
+import Glance from '../../components/Glance.astro';
+import Callout from '../../components/Callout.astro';
 import Toc from '../../components/Toc.astro';
 import Chart from '../../components/Chart.astro';
 import Figure from '../../components/Figure.astro';
@@ -49,17 +50,24 @@ const p07 = pairOf(0, 7), p17 = pairOf(1, 7);
     folder={P}
   />
 
-  <Tiles items={[
-    { label: 'Dataset', value: `${fmt.int(audit.n_samples)} images, ${audit.n_features} pixels each`, note: '28 × 28' },
-    { label: 'Variance kept by the first 3 components', value: fmt.pct(ev[2].cumulative_ratio) },
-    { label: 'Components needed for 95% of the variance', value: `${S.pca.cross_check.components_for_95pct} of ${S.pca.cross_check.n_total_components}` },
-    { label: 'kNN accuracy using 2 components', value: fmt.pct(knn.accuracy['2D']), note: `chance is ${fmt.pct(knn.chance_baseline, 0)}` },
-    { label: 'kNN accuracy using all 784 pixels', value: fmt.pct(knn.accuracy['784D (all pixels)']) },
-  ]} />
+  <Glance
+    stats={[
+      { value: fmt.pct(ev[1].cumulative_ratio, 1), label: 'of the variation kept by 2 components' },
+      { value: fmt.pct(knn.accuracy['2D'], 1), label: `kNN accuracy on 2 components (chance is ${fmt.pct(knn.chance_baseline, 0)})` },
+      { value: fmt.pct(knn.accuracy['784D (all pixels)'], 1), label: 'kNN accuracy on all 784 pixels' },
+    ]}
+    answer="Only partly. Two components keep real structure, enough to score four times better than chance, but they throw away most of what separates the digits. The failures concentrate in 4, 7 and 9, which share a long vertical stroke; 4 and 9 overlap more than any other pair."
+    data={`${fmt.int(audit.n_samples)} handwritten digits, 28 × 28 pixels each, read from the raw MNIST files.`}
+  />
 
   <Toc items={[['data', 'Check the data'], ['pca', 'Reduce with PCA'], ['knn', 'Measure what is kept'], ['overlap', 'Find which digits overlap'], ['boundary', 'Inspect the hardest images'], ['limits', 'What the 2D view can and cannot show'], ['reproduce', 'Reproduce']]} />
 
   <h2 id="data">1. Check the data</h2>
+  <p>
+    The images were read straight from the raw MNIST files and checked before any analysis: class balance, pixel range, empty background and duplicates.
+  </p>
+  <details class="more">
+    <summary>How the files were loaded and tested</summary>
   <p>
     The raw files were read byte by byte. Each file's role comes from its own header (magic number 2051 for images, 2049 for labels), not from its filename or
     the order the files were passed in. Every load checks the declared type, the byte count against the header's dimensions, that image and label counts match,
@@ -70,6 +78,7 @@ const p07 = pairOf(0, 7), p17 = pairOf(1, 7);
     Pixel statistics are computed on all {fmt.int(audit.n_samples * audit.n_features)} pixels at once. An earlier version averaged the 784 per-column
     standard deviations, which is not the standard deviation of the dataset.
   </p>
+  </details>
   <div class="block">
     <DataTable
       headers={['Check', 'Result']}
@@ -101,9 +110,14 @@ const p07 = pairOf(0, 7), p17 = pairOf(1, 7);
   <h2 id="pca">2. Reduce with PCA</h2>
   <p>
     PCA finds the directions in which the images vary most. The first three directions (components) capture {fmt.pct(ev[2].cumulative_ratio)} of the total variation.
+  </p>
+  <details class="more">
+    <summary>Cross-check of the PCA result</summary>
+  <p>
     The result was double-checked by a different route: building the 784 × 784 covariance matrix and diagonalizing it with NumPy, instead of scikit-learn's
     singular value decomposition. The two agree to within {agree[0]} × 10<sup>−{agree[1]}</sup>, and the script stops with an error if they ever disagree.
   </p>
+  </details>
   <div class="block">
     <DataTable
       headers={['Component', 'Share of variance', 'Cumulative']}
@@ -148,6 +162,16 @@ const p07 = pairOf(0, 7), p17 = pairOf(1, 7);
     <p class="howto"><b>How to read this:</b> longer bars are better. The vertical line marks random guessing (10%).</p>
     <Chart label="kNN accuracy by feature space" spec={accSpec}
       table={{ headers: ['Features', 'Accuracy'], rows: accEntries.map(([k, v]) => [k, fmt.pct(v, 2)]) }} />
+    <div class="compare">
+      <DataTable
+        headers={['Features', 'Variance kept', 'kNN accuracy']}
+        rows={[
+          ['2 components', fmt.pct(ev[1].cumulative_ratio, 2), fmt.pct(knn.accuracy['2D'], 2)],
+          ['3 components', fmt.pct(ev[2].cumulative_ratio, 2), fmt.pct(knn.accuracy['3D'], 2)],
+          ['All 784 pixels', '100.00%', fmt.pct(knn.accuracy['784D (all pixels)'], 2)],
+        ]}
+      />
+    </div>
     <p class="finding">
       <b>What this shows:</b> with two components the classifier scores {fmt.pct(knn.accuracy['2D'], 2)}, far above chance ({fmt.pct(knn.chance_baseline, 0)})
       but far below the {fmt.pct(knn.accuracy['784D (all pixels)'], 2)} it reaches on all 784 pixels. The 2D embedding keeps real structure, but it is badly incomplete.
@@ -175,11 +199,13 @@ const p07 = pairOf(0, 7), p17 = pairOf(1, 7);
     For example, 0 and 7 sit {p07.centroid_distance.toFixed(2)} apart, further than 1 and 7 at {p17.centroid_distance.toFixed(2)},
     yet 0/7 ranks as <i>less</i> separated, because 0 and 7 are both widely spread while 1 is narrow.
   </p>
-  <p>
-    Before any data was loaded, I predicted that 3/8 and 4/9 would overlap most: an 8 can be written very much like a 3, and a 4 whose strokes are not pointed
-    enough looks like a 9. I expected 0 and 1 to be the most different, since a 1 is never circular. The script prints these predictions with a timestamp as
-    step 0, before loading anything, so the console output shows the prediction came first.
-  </p>
+  <Callout kind="prediction">
+    <p>
+      3/8 and 4/9 would overlap most: an 8 can be written very much like a 3, and a 4 whose strokes are not pointed enough looks like a 9.
+      0 and 1 would be the most different, since a 1 is never circular.
+    </p>
+    <p class="note-muted">The script prints these predictions with a timestamp as step 0, before loading anything, so the console output shows the prediction came first.</p>
+  </Callout>
   <div class="block">
     <h3>The 10 most overlapping pairs</h3>
     <p class="howto"><b>How to read this:</b> shorter bars mean more overlap. All 45 pairs are listed under "Show data".</p>
@@ -193,10 +219,12 @@ const p07 = pairOf(0, 7), p17 = pairOf(1, 7);
       rows={S.evidence.predictions.map((p: any) => [p.pair, p.kind, p.overlap_rank, p.prediction_held ? 'Yes' : 'No'])}
       numeric={[2]}
     />
-    <p class="finding">
-      <b>What this shows:</b> all three predictions held. 4 and 9 are the most overlapping pair of all 45 (ratio {pairs[0].separation_ratio.toFixed(3)}), meaning their
+    <Callout kind="outcome" verdict="Held">
+    <p>
+      All three predictions held. 4 and 9 are the most overlapping pair of all 45 (ratio {pairs[0].separation_ratio.toFixed(3)}), meaning their
       centers sit closer together than either digit is wide. 0 and 1 are the most separated pair.
     </p>
+    </Callout>
   </div>
 
   <h2 id="boundary">5. Inspect the hardest images</h2>

@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import ProjectHeader from '../../components/ProjectHeader.astro';
-import Tiles from '../../components/Tiles.astro';
+import Glance from '../../components/Glance.astro';
 import Toc from '../../components/Toc.astro';
 import Chart from '../../components/Chart.astro';
 import DataTable from '../../components/DataTable.astro';
@@ -32,13 +32,15 @@ const cls = D.class_names;
     folder={P}
   />
 
-  <Tiles items={[
-    { label: 'Dataset', value: '150 flowers, 3 species, 4 measurements', note: `${D.n_train} train / ${D.n_test} test` },
-    { label: 'Chosen setting', value: `k = ${D.chosen_k}, unscaled features` },
-    { label: 'Test accuracy', value: fmt.pct(D.test_accuracy), note: `${correct} of ${D.n_test} correct` },
-    { label: 'Baseline (always guess the most common species)', value: fmt.pct(D.majority_baseline_accuracy) },
-    { label: "Agreement with scikit-learn's kNN", value: fmt.pct(D.library_agreement, 0), note: 'same prediction on every test flower' },
-  ]} />
+  <Glance
+    stats={[
+      { value: fmt.pct(D.test_accuracy), label: `test accuracy (${correct} of ${D.n_test} flowers)` },
+      { value: fmt.pct(D.majority_baseline_accuracy), label: 'baseline: always guess one species' },
+      { value: `k = ${D.chosen_k}`, label: 'chosen by cross-validation, unscaled features' },
+    ]}
+    answer={`A kNN classifier written from scratch gets ${correct} of ${D.n_test} test flowers right. The one mistake is a versicolor whose petals fall inside virginica's range. Raw measurements beat standardized ones, and the predictions match scikit-learn's on every test flower.`}
+    data={`150 iris flowers, 50 per species, 4 measurements in cm. ${D.n_train} for training, ${D.n_test} held out for the test.`}
+  />
 
   <Toc items={[['build', 'Build the classifier'], ['choose', 'Choose k and scaling'], ['test', 'Evaluate on the test set'], ['error', 'Look at the one mistake'], ['limits', 'Limitations'], ['reproduce', 'Reproduce']]} />
 
@@ -54,11 +56,14 @@ const cls = D.class_names;
       <li>Sort the training flowers by distance (<code>np.argsort</code>) and take the k nearest.</li>
       <li>Count their species (<code>np.bincount</code>) and predict the species with the most votes.</li>
     </ol>
-    <p>
-      <b>Tie-break rule:</b> if two species tie on votes, predict the species of the closest neighbor among the tied ones. The neighbors are already sorted
-      by distance, so this is the first tied label in the list. The rule is deterministic, and the idea is simple: when the votes tie, trust the nearest evidence.
-      A brute-force search over 120 flowers is fast enough that no index structure is needed.
-    </p>
+    <details class="more">
+      <summary>Tie-break rule <span>(what happens when the vote is split)</span></summary>
+      <p>
+        If two species tie on votes, predict the species of the closest neighbor among the tied ones. The neighbors are already sorted
+        by distance, so this is the first tied label in the list. The rule is deterministic, and the idea is simple: when the votes tie, trust the nearest evidence.
+        A brute-force search over 120 flowers is fast enough that no index structure is needed.
+      </p>
+    </details>
   </div>
 
   <h2 id="choose">2. Choose k and scaling</h2>
@@ -73,6 +78,17 @@ const cls = D.class_names;
     <p class="howto"><b>How to read this:</b> higher is better. Blue is raw measurements and orange is standardized measurements. The vertical line marks the k that was chosen. Hover to see exact values.</p>
     <Chart label="Cross-validation accuracy versus k" spec={cvSpec}
       table={{ headers: ['k', 'Unscaled', 'Standardized'], rows: D.k_values.map((k, i) => [k, fmt.pct(D.cv_unscaled[i], 2), fmt.pct(D.cv_scaled[i], 2)]) }} />
+    <div class="compare">
+      <DataTable
+        headers={['Features', 'Best accuracy', 'Best k', `Accuracy at k = ${D.chosen_k}`]}
+        rows={[
+          ['Unscaled (chosen)', fmt.pct(Math.max(...D.cv_unscaled), 2), '15 and 19', fmt.pct(D.cv_unscaled[D.k_values.indexOf(D.chosen_k)], 2)],
+          ['Standardized', fmt.pct(Math.max(...D.cv_scaled), 2), '3', fmt.pct(D.cv_scaled[D.k_values.indexOf(D.chosen_k)], 2)],
+        ]}
+        highlight={0}
+        numeric={[1, 3]}
+      />
+    </div>
     <p class="finding">
       <b>What this shows:</b> unscaled features beat standardized ones across most of the range. Unscaled accuracy peaks at {fmt.pct(Math.max(...D.cv_unscaled), 1)} (k = 15 and k = 19); standardized peaks at {fmt.pct(Math.max(...D.cv_scaled), 2)} at k = 3 and then falls. Petal length and petal width have the widest
       ranges and are also the most useful features for telling species apart. Leaving the data unscaled lets them dominate the distance; scaling dilutes them by
@@ -98,13 +114,13 @@ const cls = D.class_names;
       stable, and the test score is the unbiased one. The two agree closely, which supports the result.
     </p>
   </div>
-  <div class="block analysis">
-    <h3>Checks against a baseline and a library</h3>
+  <details class="more analysis">
+    <summary>Checks against a baseline and a library</summary>
     <ul>
       <li><b>Majority baseline:</b> {fmt.pct(D.majority_baseline_accuracy)}. Because the classes are balanced, guessing the most common species lands at about one third. This is the floor that shows {fmt.pct(D.test_accuracy)} is meaningful.</li>
       <li><b>scikit-learn comparison:</b> <code>KNeighborsClassifier</code> with the same k, split, Euclidean distance and no scaling agreed with my implementation on all 30 test flowers. No ties occurred at k = 15, so the two tie-break rules never had a chance to differ.</li>
     </ul>
-  </div>
+  </details>
 
   <h2 id="error">4. Look at the one mistake</h2>
   <p>

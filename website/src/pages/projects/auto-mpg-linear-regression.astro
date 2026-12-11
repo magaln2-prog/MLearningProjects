@@ -1,7 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
 import ProjectHeader from '../../components/ProjectHeader.astro';
-import Tiles from '../../components/Tiles.astro';
+import Glance from '../../components/Glance.astro';
+import Callout from '../../components/Callout.astro';
 import Toc from '../../components/Toc.astro';
 import Chart from '../../components/Chart.astro';
 import Figure from '../../components/Figure.astro';
@@ -38,12 +39,15 @@ const improvement = 1 - R.linear_regression.test / R.baseline.test;
     folder={P}
   />
 
-  <Tiles items={[
-    { label: 'Dataset', value: `${D.n_samples} cars`, note: `${D.n_train} train / ${D.n_test} test` },
-    { label: 'Linear regression test error (RMSE)', value: `${R.linear_regression.test.toFixed(2)} MPG` },
-    { label: 'Baseline test error (always predict the average)', value: `${R.baseline.test.toFixed(2)} MPG` },
-    { label: 'Error reduction vs. baseline', value: `${(improvement * 100).toFixed(0)}%` },
-  ]} />
+  <Glance
+    stats={[
+      { value: `${R.linear_regression.test.toFixed(2)} MPG`, label: 'typical test error (RMSE), linear regression' },
+      { value: `${R.baseline.test.toFixed(2)} MPG`, label: 'typical test error when always predicting the average' },
+      { value: `${(improvement * 100).toFixed(0)}%`, label: 'less error than the baseline' },
+    ]}
+    answer="Weight, horsepower and displacement cut the error roughly in half compared with guessing the average, and weight matters most. But a straight line cannot follow the curve at the efficient end: predictions level off around 33 MPG."
+    data={`${D.n_samples} cars from model years 1970–82 (Auto MPG). ${D.n_train} for training, ${D.n_test} held out for the test.`}
+  />
 
   <Toc items={[['prepare', 'Prepare the data'], ['fit', 'Fit the model'], ['evaluate', 'Evaluate on the test set'], ['check', 'Check one prediction by hand'], ['limits', 'Where the model falls short'], ['reproduce', 'Reproduce']]} />
 
@@ -53,9 +57,9 @@ const improvement = 1 - R.linear_regression.test / R.baseline.test;
     All three features were then standardized. Both steps were learned from the training cars only and applied unchanged to the test cars,
     so the test set never influenced the model. All other columns, including the car's name, were left out.
   </p>
-  <p>
-    Before fitting, I predicted the weight coefficient would be negative: a heavier car needs more energy, and so more fuel, to move, which lowers its miles per gallon.
-  </p>
+  <Callout kind="prediction">
+    <p>The weight coefficient will be negative: a heavier car needs more energy, and so more fuel, to move, which lowers its miles per gallon.</p>
+  </Callout>
 
   <h2 id="fit">2. Fit the model</h2>
   <p>
@@ -69,9 +73,12 @@ const improvement = 1 - R.linear_regression.test / R.baseline.test;
       table={{ headers: ['Feature', 'Coefficient'], rows: coefs.map(([k, v]) => [k, v.toFixed(3)]) }} />
     <p class="finding">
       <b>What this shows:</b> weight has by far the largest effect. Holding horsepower and displacement fixed, a car one training standard deviation heavier
-      (about {Math.round(D.weight_train_std_lb)} lb) is predicted to get about {Math.abs(D.coefficients.weight).toFixed(2)} MPG less. The negative sign matches the prediction.
+      (about {Math.round(D.weight_train_std_lb)} lb) is predicted to get about {Math.abs(D.coefficients.weight).toFixed(2)} MPG less.
       This is an association in the data, not proof that weight causes lower MPG.
     </p>
+    <Callout kind="outcome" verdict="Held">
+      <p>The weight coefficient is {D.coefficients.weight.toFixed(2)}: negative, as predicted, and the largest of the three.</p>
+    </Callout>
   </div>
 
   <h2 id="evaluate">3. Evaluate on the test set</h2>
@@ -81,6 +88,17 @@ const improvement = 1 - R.linear_regression.test / R.baseline.test;
     <p class="howto"><b>How to read this:</b> shorter bars are better. Blue is error on the training cars and orange is error on the unseen test cars.</p>
     <Chart label="Training and test RMSE for the mean baseline and linear regression" spec={rmseSpec}
       table={{ headers: ['Model', 'Train RMSE', 'Test RMSE'], rows: [['Mean baseline', R.baseline.train.toFixed(3), R.baseline.test.toFixed(3)], ['Linear regression', R.linear_regression.train.toFixed(3), R.linear_regression.test.toFixed(3)]] }} />
+    <div class="compare">
+      <DataTable
+        headers={['Model', 'Train RMSE', 'Test RMSE', 'Test error vs. baseline']}
+        rows={[
+          ['Mean baseline', R.baseline.train.toFixed(2), R.baseline.test.toFixed(2), '—'],
+          ['Linear regression', R.linear_regression.train.toFixed(2), R.linear_regression.test.toFixed(2), `${(improvement * 100).toFixed(1)}% lower`],
+        ]}
+        highlight={1}
+        numeric={[1, 2, 3]}
+      />
+    </div>
     <p class="finding">
       <b>What this shows:</b> linear regression cuts the test error from {R.baseline.test.toFixed(2)} to {R.linear_regression.test.toFixed(2)} MPG, about {(improvement * 100).toFixed(1)}% less. Both models do slightly better on the test set than on the training set. Because the baseline shows the same pattern,
       this reflects which 80 cars landed in the test set, not leakage.
@@ -102,7 +120,8 @@ const improvement = 1 - R.linear_regression.test / R.baseline.test;
     To confirm the model does what the equation says, one test car (row {H.row}) was predicted again by hand:
     ŷ = b₀ + b₁z₁ + b₂z₂ + b₃z₃. The hand calculation gives {H.manual.toFixed(4)}, the same as the pipeline's {H.predicted.toFixed(4)}. The car's actual MPG is {H.actual.toFixed(1)}.
   </p>
-  <div class="block">
+  <details class="more">
+    <summary>Show the full calculation</summary>
     <DataTable
       headers={['Feature', 'Raw value', 'Standardized value (z)']}
       rows={D.features.map((f, i) => [f, (H.raw as any)[f], H.standardized[i].toFixed(4)])}
@@ -113,7 +132,7 @@ const improvement = 1 - R.linear_regression.test / R.baseline.test;
       + ({D.coefficients.displacement.toFixed(4)})({H.standardized[2].toFixed(4)}) ≈ {H.manual.toFixed(4)}, a residual of +{(H.actual - H.manual).toFixed(4)} MPG.
       Every term adds to the prediction: this light, low-power car has negative z-values, and every coefficient is negative.
     </p>
-  </div>
+  </details>
 
   <h2 id="limits">5. Where the model falls short</h2>
   <div class="analysis">

@@ -1,0 +1,10 @@
+---
+// A prediction made before running the code, or the result that checks it.
+interface Props { kind: 'prediction' | 'outcome'; verdict?: string }
+const { kind, verdict } = Astro.props;
+const tag = kind === 'prediction' ? 'My prediction, made before running the code' : 'Did the prediction hold?';
+---
+<div class={`callout ${kind}`}>
+  <p class="tag">{tag}{verdict && <span class="verdict">{verdict}</span>}</p>
+  <slot />
+</div>
