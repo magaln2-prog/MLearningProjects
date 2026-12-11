@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import ProjectHeader from '../../components/ProjectHeader.astro';
 import Tiles from '../../components/Tiles.astro';
+import Toc from '../../components/Toc.astro';
 import Chart from '../../components/Chart.astro';
 import Figure from '../../components/Figure.astro';
 import DataTable from '../../components/DataTable.astro';
@@ -13,17 +14,17 @@ const rmseSpec = {
   type: 'bar',
   categories: ['Mean baseline', 'Linear regression'],
   series: [
-    { name: 'Train RMSE', color: 'series-1', values: [R.baseline.train, R.linear_regression.train] },
-    { name: 'Test RMSE', color: 'series-2', values: [R.baseline.test, R.linear_regression.test] },
+    { name: 'Training set', color: 'series-1', values: [R.baseline.train, R.linear_regression.train] },
+    { name: 'Test set', color: 'series-2', values: [R.baseline.test, R.linear_regression.test] },
   ],
-  x: { label: 'RMSE (MPG, lower is better)', min: 0, format: 'f2' },
+  x: { label: 'RMSE in MPG (lower is better)', min: 0, format: 'f2' },
 };
 const coefs = Object.entries(D.coefficients) as [string, number][];
 const coefSpec = {
   type: 'bar',
   categories: coefs.map(([k]) => k),
   series: [{ name: 'Coefficient', color: 'series-1', values: coefs.map(([, v]) => v) }],
-  x: { label: 'Change in predicted MPG per 1 SD increase', format: 'f2' },
+  x: { label: 'Change in predicted MPG per 1 standard deviation', format: 'f2' },
 };
 const H = D.hand_check;
 const improvement = 1 - R.linear_regression.test / R.baseline.test;
@@ -31,59 +32,67 @@ const improvement = 1 - R.linear_regression.test / R.baseline.test;
 <Base title="Auto MPG: Linear Regression">
   <ProjectHeader
     title="Auto MPG: Linear Regression"
-    lede="Predicts miles per gallon from a car's weight, horsepower and displacement. A scikit-learn pipeline handles imputation, scaling and regression, so the preprocessing is learned from training cars only. The model is compared against always predicting the training mean."
-    chips={['Linear regression', 'scikit-learn Pipeline', 'Median imputation', 'Standardization', '398 cars']}
+    lede="The task: predict a car's fuel economy (miles per gallon) from its weight, horsepower and engine displacement. A linear regression model is compared with a simple baseline that predicts the average MPG for every car."
+    chips={['linear regression', 'scikit-learn pipeline', 'median imputation', 'standardization']}
     folder={P}
   />
 
   <Tiles items={[
-    { label: 'Test RMSE', value: `${R.linear_regression.test.toFixed(2)} MPG`, note: `train ${R.linear_regression.train.toFixed(2)}` },
-    { label: 'Mean-baseline test RMSE', value: `${R.baseline.test.toFixed(2)} MPG`, note: `predict ${D.intercept.toFixed(2)} for every car` },
-    { label: 'Error reduction vs. baseline', value: `${(improvement * 100).toFixed(0)}%`, note: 'on test RMSE' },
-    { label: 'Split', value: `${D.n_train} / ${D.n_test}`, note: '80/20, seed 42' },
+    { label: 'Dataset', value: `${D.n_samples} cars`, note: `${D.n_train} train / ${D.n_test} test` },
+    { label: 'Linear regression test error (RMSE)', value: `${R.linear_regression.test.toFixed(2)} MPG` },
+    { label: 'Baseline test error (always predict the average)', value: `${R.baseline.test.toFixed(2)} MPG` },
+    { label: 'Error reduction vs. baseline', value: `${(improvement * 100).toFixed(0)}%` },
   ]} />
 
-  <h2>1 · Fit and coefficients</h2>
-  <p class="section-intro">
-    Horsepower has {D.missing.horsepower} missing values, which are filled with the training median. Features are standardized, so each coefficient is the change in
-    predicted MPG for a one-standard-deviation increase. Prediction recorded before fitting: the weight coefficient would be negative.
+  <Toc items={[['prepare', 'Prepare the data'], ['fit', 'Fit the model'], ['evaluate', 'Evaluate on the test set'], ['check', 'Check one prediction by hand'], ['reproduce', 'Reproduce']]} />
+
+  <h2 id="prepare">1. Prepare the data</h2>
+  <p>
+    The cars were split 80/20 into training and test sets. Horsepower is missing for {D.missing.horsepower} cars, and those gaps were filled with the training median.
+    All three features were then standardized. Both steps were learned from the training cars only and applied unchanged to the test cars,
+    so the test set never influenced the model.
   </p>
-  <div class="grid-2">
-    <div class="card">
-      <h3>Standardized coefficients</h3>
-      <p class="sub">Intercept b₀ = {D.intercept.toFixed(2)} MPG. One SD of weight is {D.weight_train_std_lb.toFixed(0)} lb.</p>
-      <Chart label="Standardized regression coefficients" spec={coefSpec}
-        table={{ headers: ['Feature', 'Coefficient'], rows: coefs.map(([k, v]) => [k, v.toFixed(3)]) }} />
-    </div>
-    <div class="card">
-      <h3>RMSE: model vs. baseline</h3>
-      <p class="sub">The test set was used only after the model was fixed.</p>
-      <Chart label="Train and test RMSE for the mean baseline and linear regression" spec={rmseSpec}
-        table={{ headers: ['Model', 'Train RMSE', 'Test RMSE'], rows: [['Mean baseline', R.baseline.train.toFixed(3), R.baseline.test.toFixed(3)], ['Linear regression', R.linear_regression.train.toFixed(3), R.linear_regression.test.toFixed(3)]] }} />
-    </div>
+
+  <h2 id="fit">2. Fit the model</h2>
+  <p>
+    Because the features are standardized, each coefficient shows how much the predicted MPG changes when that feature goes up by one standard deviation.
+    Before fitting, I predicted that heavier cars would get lower MPG, which means a negative weight coefficient.
+  </p>
+  <div class="block">
+    <h3>Coefficients</h3>
+    <p class="howto"><b>How to read this:</b> bars to the left of zero mean that feature lowers the predicted MPG. Longer bars have a bigger effect. The intercept (the prediction for an average car) is {D.intercept.toFixed(2)} MPG.</p>
+    <Chart label="Standardized regression coefficients" spec={coefSpec}
+      table={{ headers: ['Feature', 'Coefficient'], rows: coefs.map(([k, v]) => [k, v.toFixed(3)]) }} />
   </div>
 
-  <h2>2 · Test predictions</h2>
-  <div class="grid-2">
-    <Figure project={P} file="actual_vs_predicted.png" alt="Scatter of actual vs predicted MPG for 80 test cars with a y = x reference line" caption="Actual vs. predicted MPG for the 80 test cars. Points on the dashed line are perfect predictions." />
-    <div class="card">
-      <h3>Checking one prediction by hand</h3>
-      <p class="sub">Row {H.row}, recomputed as ŷ = b₀ + b₁z₁ + b₂z₂ + b₃z₃.</p>
-      <DataTable
-        headers={['Feature', 'Raw', 'Standardized z']}
-        rows={D.features.map((f, i) => [f, (H.raw as any)[f], H.standardized[i].toFixed(4)])}
-        numeric={[1, 2]}
-      />
-      <dl class="facts" style="margin-top:14px">
-        <dt>Actual MPG</dt><dd>{H.actual.toFixed(1)}</dd>
-        <dt>Pipeline prediction</dt><dd>{H.predicted.toFixed(4)}</dd>
-        <dt>Manual prediction</dt><dd>{H.manual.toFixed(4)} (matches)</dd>
-        <dt>Residual</dt><dd>{(H.actual - H.predicted).toFixed(4)}</dd>
-      </dl>
-    </div>
+  <h2 id="evaluate">3. Evaluate on the test set</h2>
+  <p>The test set was used only after the model was fixed. RMSE is the typical prediction error in MPG.</p>
+  <div class="block">
+    <h3>Error: model vs. baseline</h3>
+    <p class="howto"><b>How to read this:</b> shorter bars are better. Blue is error on the training cars and orange is error on the unseen test cars.</p>
+    <Chart label="Training and test RMSE for the mean baseline and linear regression" spec={rmseSpec}
+      table={{ headers: ['Model', 'Train RMSE', 'Test RMSE'], rows: [['Mean baseline', R.baseline.train.toFixed(3), R.baseline.test.toFixed(3)], ['Linear regression', R.linear_regression.train.toFixed(3), R.linear_regression.test.toFixed(3)]] }} />
+  </div>
+  <div class="block">
+    <h3>Predicted vs. actual MPG</h3>
+    <p class="howto"><b>How to read this:</b> each dot is one test car. Dots on the dashed line were predicted exactly. Dots above the line were over-predicted, and dots below were under-predicted.</p>
+    <Figure project={P} file="actual_vs_predicted.png" alt="Scatter of actual vs predicted MPG for 80 test cars with a reference line" caption="Figure 1. Actual vs. predicted MPG for the 80 test cars." />
   </div>
 
-  <h2>Reproduce</h2>
+  <h2 id="check">4. Check one prediction by hand</h2>
+  <p>
+    To confirm the model does what the equation says, one test car (row {H.row}) was predicted again by hand:
+    ŷ = b₀ + b₁z₁ + b₂z₂ + b₃z₃. The hand calculation gives {H.manual.toFixed(4)}, the same as the pipeline's {H.predicted.toFixed(4)}. The car's actual MPG is {H.actual.toFixed(1)}.
+  </p>
+  <div class="block">
+    <DataTable
+      headers={['Feature', 'Raw value', 'Standardized value (z)']}
+      rows={D.features.map((f, i) => [f, (H.raw as any)[f], H.standardized[i].toFixed(4)])}
+      numeric={[1, 2]}
+    />
+  </div>
+
+  <h2 id="reproduce">Reproduce</h2>
   <pre><code>cd auto-mpg-linear-regression
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python auto_mpg_linreg.py</code></pre>

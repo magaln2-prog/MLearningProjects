@@ -1,9 +1,9 @@
 ---
 import { fig } from '../lib/data';
-interface Props { project: string; file: string; alt: string; caption?: string }
-const { project, file, alt, caption } = Astro.props;
+interface Props { project: string; file: string; alt: string; caption?: string; wide?: boolean }
+const { project, file, alt, caption, wide } = Astro.props;
 ---
-<figure class="png">
-  <img src={fig(project, file)} alt={alt} loading="lazy" decoding="async" data-zoom />
+<figure class:list={['png', { wide }]}>
+  <img src={fig(project, file)} alt={alt} decoding="async" data-zoom />
   {caption && <figcaption>{caption}</figcaption>}
 </figure>

@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import ProjectHeader from '../../components/ProjectHeader.astro';
 import Tiles from '../../components/Tiles.astro';
+import Toc from '../../components/Toc.astro';
 import Chart from '../../components/Chart.astro';
 import DataTable from '../../components/DataTable.astro';
 import { fmt } from '../../lib/data';
@@ -15,13 +16,10 @@ const cvSpec = {
     { name: 'Standardized features', color: 'series-2', points: D.k_values.map((k, i) => [k, D.cv_scaled[i]]) },
   ],
   x: { label: 'k (number of neighbors)', ticks: D.k_values, format: 'raw' },
-  y: { label: 'Mean 5-fold CV accuracy', min: 0.9, max: 1, format: 'pct0' },
+  y: { label: 'Cross-validation accuracy', min: 0.9, max: 1, format: 'pct0' },
   highlight: { x: D.chosen_k, label: `chosen k = ${D.chosen_k}` },
 };
-const cmSpec = {
-  type: 'heatmap', rows: D.class_names, cols: D.class_names, values: D.confusion_matrix,
-  rowTitle: 'True', colTitle: 'Predicted', showValues: true,
-};
+const cmSpec = { type: 'heatmap', rows: D.class_names, cols: D.class_names, values: D.confusion_matrix, rowTitle: 'True', colTitle: 'Predicted', showValues: true };
 const correct = D.confusion_matrix.reduce((s, r, i) => s + r[i], 0);
 const M = D.misclassified;
 const cls = D.class_names;
@@ -29,59 +27,57 @@ const cls = D.class_names;
 <Base title="Iris: k-Nearest Neighbors">
   <ProjectHeader
     title="Iris: k-Nearest Neighbors"
-    lede="A kNN classifier written from scratch in NumPy, with Euclidean distance and a deterministic tie-break. k and feature scaling were chosen by stratified 5-fold cross-validation on the training set only. The held-out test set was used once at the end."
-    chips={['k-nearest neighbors', 'Cross-validation', 'NumPy', 'scikit-learn (check)', '150 flowers']}
+    lede="The task: classify iris flowers into three species from four measurements. I wrote the k-nearest-neighbor classifier myself in NumPy instead of using a library. Cross-validation on the training data chose the number of neighbors, k, and whether to scale the features. The test set was used only once, at the end."
+    chips={['k-nearest neighbors', 'cross-validation', 'NumPy']}
     folder={P}
   />
 
   <Tiles items={[
-    { label: 'Test accuracy', value: fmt.pct(D.test_accuracy), note: `${correct} of ${D.n_test} test flowers` },
-    { label: 'Majority-class baseline', value: fmt.pct(D.majority_baseline_accuracy), note: 'always predict the most common class' },
-    { label: 'Chosen setting', value: `k = ${D.chosen_k}`, note: `${D.chosen_scaling} features` },
-    { label: 'Agreement with scikit-learn', value: fmt.pct(D.library_agreement, 0), note: `KNeighborsClassifier, k = ${D.chosen_k}` },
+    { label: 'Dataset', value: '150 flowers, 3 species, 4 measurements', note: `${D.n_train} train / ${D.n_test} test` },
+    { label: 'Chosen setting', value: `k = ${D.chosen_k}, unscaled features` },
+    { label: 'Test accuracy', value: fmt.pct(D.test_accuracy), note: `${correct} of ${D.n_test} correct` },
+    { label: 'Baseline (always guess the most common species)', value: fmt.pct(D.majority_baseline_accuracy) },
+    { label: "Agreement with scikit-learn's kNN", value: fmt.pct(D.library_agreement, 0), note: 'same prediction on every test flower' },
   ]} />
 
-  <h2>1 · Choosing k and scaling</h2>
-  <p class="section-intro">
-    80/20 stratified split ({D.n_train} train / {D.n_test} test). Inside cross-validation, the scaler was fit on each fold's training rows only,
-    so a validation fold never influences its own scaling. The same folds were reused for every k.
+  <Toc items={[['choose', 'Choose k and scaling'], ['test', 'Evaluate on the test set'], ['error', 'Look at the one mistake'], ['reproduce', 'Reproduce']]} />
+
+  <h2 id="choose">1. Choose k and scaling</h2>
+  <p>
+    The data was split 80/20, keeping the same mix of species in both parts. On the training part, 5-fold cross-validation was run for every odd k from 1 to 21,
+    once with the raw measurements and once with standardized measurements. Each fold fit its own scaler, so no information leaked between folds.
   </p>
-  <div class="card">
-    <h3>Cross-validated accuracy vs. k</h3>
-    <p class="sub">Odd k from 1 to 21. Hover to compare the two conditions at each k.</p>
-    <Chart label="Cross-validated accuracy versus k, unscaled vs standardized" spec={cvSpec}
+  <div class="block">
+    <h3>Cross-validation accuracy for each k</h3>
+    <p class="howto"><b>How to read this:</b> higher is better. Blue is raw measurements and orange is standardized measurements. The vertical line marks the k that was chosen. Hover to see exact values.</p>
+    <Chart label="Cross-validation accuracy versus k" spec={cvSpec}
       table={{ headers: ['k', 'Unscaled', 'Standardized'], rows: D.k_values.map((k, i) => [k, fmt.pct(D.cv_unscaled[i], 2), fmt.pct(D.cv_scaled[i], 2)]) }} />
   </div>
 
-  <h2>2 · Test results</h2>
-  <div class="grid-2">
-    <div class="card">
-      <h3>Confusion matrix (test set)</h3>
-      <p class="sub">{D.n_test} held-out flowers, k = {D.chosen_k}, unscaled.</p>
-      <Chart label="Test-set confusion matrix" spec={cmSpec}
-        table={{ headers: ['True \\ Pred', ...cls], rows: cls.map((c, i) => [c, ...D.confusion_matrix[i]]) }} />
-    </div>
-    <div class="card">
-      <h3>The one misclassified flower</h3>
-      <p class="sub">A <b>{M.true}</b> predicted as <b>{M.predicted}</b>.</p>
-      <dl class="facts">
-        {Object.entries(M.features).map(([k, v]) => <><dt>{k}</dt><dd>{(v as number).toFixed(1)}</dd></>)}
-        <dt>Neighbor votes</dt><dd>{Object.entries(M.votes).map(([k, v]) => `${k} ${v}`).join(' · ')}</dd>
-      </dl>
-    </div>
+  <h2 id="test">2. Evaluate on the test set</h2>
+  <p>With k = {D.chosen_k} and unscaled features, the classifier got {correct} of the {D.n_test} test flowers right ({fmt.pct(D.test_accuracy)}).</p>
+  <div class="block">
+    <h3>Confusion matrix</h3>
+    <p class="howto"><b>How to read this:</b> rows are the true species and columns the predicted species. Numbers on the diagonal are correct predictions; anything off the diagonal is a mistake.</p>
+    <Chart label="Test-set confusion matrix" spec={cmSpec} />
   </div>
 
-  <div class="card" style="margin-top:16px">
-    <h3>Prediction trace: the {D.chosen_k} nearest training flowers</h3>
-    <p class="sub">Each neighbor's distance and class show how the vote was decided.</p>
+  <h2 id="error">3. Look at the one mistake</h2>
+  <p>
+    One <b>{M.true}</b> flower was predicted as <b>{M.predicted}</b>. Its measurements were
+    {Object.entries(M.features).map(([k, v]) => `${k.replace(' (cm)', '')} ${(v as number).toFixed(1)} cm`).join(', ')}.
+    Of its {D.chosen_k} nearest training flowers, {M.votes.versicolor} were versicolor and {M.votes.virginica} were virginica, so the vote went to virginica.
+  </p>
+  <div class="block">
+    <h3>Its {D.chosen_k} nearest neighbors</h3>
     <DataTable
-      headers={['Rank', 'Training index', 'Distance', 'Class']}
-      rows={M.neighbors.map(([r, idx, d, c]) => [r, idx, d.toFixed(4), cls[c]])}
-      numeric={[0, 1, 2]}
+      headers={['Rank', 'Distance', 'Species']}
+      rows={M.neighbors.map(([r, , d, c]) => [r, (d as number).toFixed(4), cls[c as number]])}
+      numeric={[0, 1]}
     />
   </div>
 
-  <h2>Reproduce</h2>
+  <h2 id="reproduce">Reproduce</h2>
   <pre><code>cd iris-knn
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python iris_knn.py</code></pre>

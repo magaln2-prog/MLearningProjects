@@ -185,7 +185,8 @@ function renderBar(el: HTMLElement, s: BarSpec) {
 
 // ---------- heatmap ----------
 function hexToRgb(h: string): [number, number, number] {
-  const m = h.trim().replace('#', '');
+  let m = h.trim().replace('#', '');
+  if (m.length === 3) m = [...m].map((c) => c + c).join(''); // the CSS minifier shortens #111111 to #111
   return [0, 2, 4].map((i) => parseInt(m.slice(i, i + 2), 16)) as [number, number, number];
 }
 function renderHeat(el: HTMLElement, s: HeatSpec) {
