@@ -1,7 +1,6 @@
 // Tiny dependency-free SVG chart renderer.
 // Every chart container carries its spec as JSON in a child <script type="application/json">.
-// Marks reference CSS variables (var(--series-1) …) so light/dark switch without re-rendering;
-// heatmap fills are interpolated in JS and re-rendered on theme change.
+// Marks reference CSS variables (var(--series-1) …); heatmap fills are interpolated in JS.
 
 type Fmt = 'pct0' | 'pct1' | 'f1' | 'f2' | 'f3' | 'int' | 'raw';
 interface Axis { label?: string; min?: number; max?: number; format?: Fmt; ticks?: number[] }
@@ -236,7 +235,6 @@ function render(el: HTMLElement) {
   else if (spec.type === 'bar') renderBar(el, spec);
   else renderHeat(el, spec);
 }
-function renderAll() { document.querySelectorAll<HTMLElement>('[data-chart]').forEach(render); }
 
 const ro = new ResizeObserver((entries) => {
   for (const e of entries) {
@@ -245,5 +243,3 @@ const ro = new ResizeObserver((entries) => {
   }
 });
 document.querySelectorAll<HTMLElement>('[data-chart]').forEach((el) => ro.observe(el));
-window.addEventListener('themechange', renderAll);
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);

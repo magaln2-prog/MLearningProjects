@@ -26,10 +26,9 @@ const correct = D.confusion_matrix.reduce((s, r, i) => s + r[i], 0);
 const M = D.misclassified;
 const cls = D.class_names;
 ---
-<Base title="Iris: k-nearest neighbors from scratch">
+<Base title="Iris: k-Nearest Neighbors">
   <ProjectHeader
-    eyebrow="Project 2 · Classification"
-    title="k-nearest neighbors, built from scratch"
+    title="Iris: k-Nearest Neighbors"
     lede="A kNN classifier written from scratch in NumPy, with Euclidean distance and a deterministic tie-break. k and feature scaling were chosen by stratified 5-fold cross-validation on the training set only. The held-out test set was used once at the end."
     chips={['k-nearest neighbors', 'Cross-validation', 'NumPy', 'scikit-learn (check)', '150 flowers']}
     folder={P}

@@ -39,10 +39,9 @@ const heatSpec = {
 };
 const diag = digits.map((_, i) => knn.confusion_matrix[i][i] / knn.confusion_matrix[i].reduce((a: number, b: number) => a + b, 0));
 ---
-<Base title="MNIST: PCA + k-nearest neighbors">
+<Base title="MNIST: PCA and k-Nearest Neighbors">
   <ProjectHeader
-    eyebrow="Project 1 · Dimensionality reduction"
-    title="How much digit structure survives in 2 or 3 dimensions?"
+    title="MNIST: PCA and k-Nearest Neighbors"
     lede="MNIST's 784-pixel handwritten digits, read straight from the raw IDX binaries, audited, and projected onto their first three principal components. A k-nearest-neighbor classifier then measures how much class information each projection keeps."
     chips={['PCA', 'k-nearest neighbors', 'scikit-learn', 'NumPy', '60,000 images']}
     folder={P}

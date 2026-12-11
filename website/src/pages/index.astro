@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { readJson, readCsv, fig, url, tree, fmt } from '../lib/data';
+import { readJson, readCsv, url, tree, fmt } from '../lib/data';
 import iris from '../data/iris-knn.json';
 import lin from '../data/auto-mpg-linear-regression.json';
 
@@ -11,61 +11,49 @@ const nnLin = nnTest.find((r) => String(r.model).startsWith('Linear'));
 
 const projects = [
   {
-    n: '01', slug: 'mnist-pca-knn', thumb: fig('mnist-pca-knn', 'pca_2d.png'),
-    title: 'MNIST: PCA + k-nearest neighbors',
-    desc: 'Projects 60,000 handwritten digits onto three principal components and measures how much class structure survives.',
-    kpi: `<b>${fmt.pct(mnist.evidence.knn.accuracy['2D'])}</b> kNN accuracy in 2D vs. <b>${fmt.pct(mnist.evidence.knn.accuracy['784D (all pixels)'])}</b> on all pixels`,
+    slug: 'mnist-pca-knn',
+    title: 'MNIST: PCA and k-Nearest Neighbors',
+    desc: 'Principal component analysis of 60,000 handwritten digits, with kNN used to measure how much class structure remains in 2 and 3 dimensions.',
+    result: `kNN accuracy: ${fmt.pct(mnist.evidence.knn.accuracy['2D'])} in 2D, ${fmt.pct(mnist.evidence.knn.accuracy['3D'])} in 3D, ${fmt.pct(mnist.evidence.knn.accuracy['784D (all pixels)'])} on all pixels.`,
   },
   {
-    n: '02', slug: 'iris-knn', thumb: fig('iris-knn', 'cv_accuracy_plot.png'),
-    title: 'Iris: kNN from scratch',
-    desc: 'A NumPy kNN classifier, with k and scaling chosen by stratified cross-validation, checked against scikit-learn.',
-    kpi: `<b>${fmt.pct(iris.test_accuracy)}</b> test accuracy vs. ${fmt.pct(iris.majority_baseline_accuracy)} baseline`,
+    slug: 'iris-knn',
+    title: 'Iris: k-Nearest Neighbors',
+    desc: 'A kNN classifier implemented in NumPy. k and feature scaling are chosen by stratified 5-fold cross-validation.',
+    result: `Test accuracy ${fmt.pct(iris.test_accuracy)} (majority-class baseline ${fmt.pct(iris.majority_baseline_accuracy)}).`,
   },
   {
-    n: '03', slug: 'auto-mpg-linear-regression', thumb: fig('auto-mpg-linear-regression', 'actual_vs_predicted.png'),
-    title: 'Auto MPG: linear regression',
-    desc: 'Predicts fuel economy from weight, horsepower and displacement, using a leak-free scikit-learn pipeline.',
-    kpi: `<b>${lin.rmse.linear_regression.test.toFixed(2)}</b> MPG test RMSE vs. ${lin.rmse.baseline.test.toFixed(2)} for the mean baseline`,
+    slug: 'auto-mpg-linear-regression',
+    title: 'Auto MPG: Linear Regression',
+    desc: 'Linear regression on weight, horsepower and displacement, with imputation and scaling fit on training data only.',
+    result: `Test RMSE ${lin.rmse.linear_regression.test.toFixed(2)} MPG (mean baseline ${lin.rmse.baseline.test.toFixed(2)} MPG).`,
   },
   {
-    n: '04', slug: 'auto-mpg-neural-network', thumb: fig('auto-mpg-neural-network', 'learning_curves.png'),
-    title: 'Auto MPG: neural network',
-    desc: 'A PyTorch MLP comparing 8 vs. 32 hidden units, with learning curves, validation-based selection and a one-time test evaluation.',
-    kpi: `<b>${nnSel.test_RMSE.toFixed(2)}</b> MPG test RMSE vs. ${nnLin.test_RMSE.toFixed(2)} for linear regression`,
+    slug: 'auto-mpg-neural-network',
+    title: 'Auto MPG: Neural Network',
+    desc: 'A one-hidden-layer PyTorch network comparing 8 and 32 hidden units, selected on validation RMSE.',
+    result: `Test RMSE ${nnSel.test_RMSE.toFixed(2)} MPG (linear regression ${nnLin.test_RMSE.toFixed(2)} MPG).`,
   },
 ];
 ---
 <Base title="Machine Learning Projects">
-  <section class="hero">
-    <div class="eyebrow">Portfolio</div>
-    <h1>Machine Learning Projects</h1>
-    <p class="lede">
-      Four end-to-end experiments, from dimensionality reduction to neural networks. Each one has a fixed seed, a held-out test set
-      used only once, and a baseline to beat. Every chart on this site is built from the results files in the repository.
-    </p>
-    <ul class="chips">
-      {['Python', 'scikit-learn', 'PyTorch', 'NumPy', 'pandas', 'PCA', 'kNN', 'Linear regression', 'MLP'].map((c) => <li>{c}</li>)}
-    </ul>
-  </section>
+  <h1>Machine Learning Projects</h1>
+  <p class="lede">
+    Coursework projects in classification, regression and dimensionality reduction. Figures and tables are generated from the
+    result files in the repository.
+  </p>
 
-  <div class="projects">
+  <ul class="project-list">
     {projects.map((p) => (
-      <a class="project" href={url(`projects/${p.slug}`)}>
-        <div class="thumb"><img src={p.thumb} alt="" loading="lazy" /></div>
-        <div class="body">
-          <div class="num">Project {p.n}</div>
-          <h3>{p.title}</h3>
-          <p>{p.desc}</p>
-          <div class="kpi" set:html={p.kpi} />
-        </div>
-      </a>
+      <li>
+        <h3><a href={url(`projects/${p.slug}`)}>{p.title}</a></h3>
+        <p>{p.desc}</p>
+        <p class="result">{p.result}</p>
+      </li>
     ))}
-  </div>
+  </ul>
 
-  <h2>Also in the repository</h2>
-  <p>
-    <a href={tree('boston-housing-eda')}>Boston Housing EDA</a>: summary statistics, box and violin plots, IQR outlier detection,
-    and a comparison of histogram binning rules (fixed, Sturges', Freedman–Diaconis).
+  <p class="meta" style="margin-top:24px">
+    Also in the repository: <a href={tree('boston-housing-eda')}>Boston Housing exploratory data analysis</a>.
   </p>
 </Base>

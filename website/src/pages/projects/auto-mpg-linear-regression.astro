@@ -28,10 +28,9 @@ const coefSpec = {
 const H = D.hand_check;
 const improvement = 1 - R.linear_regression.test / R.baseline.test;
 ---
-<Base title="Auto MPG: linear regression">
+<Base title="Auto MPG: Linear Regression">
   <ProjectHeader
-    eyebrow="Project 3 · Regression"
-    title="Predicting fuel economy with linear regression"
+    title="Auto MPG: Linear Regression"
     lede="Predicts miles per gallon from a car's weight, horsepower and displacement. A scikit-learn pipeline handles imputation, scaling and regression, so the preprocessing is learned from training cars only. The model is compared against always predicting the training mean."
     chips={['Linear regression', 'scikit-learn Pipeline', 'Median imputation', 'Standardization', '398 cars']}
     folder={P}

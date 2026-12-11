@@ -20,11 +20,6 @@ const nav = [
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
     <title>{title}</title>
-    <script is:inline>
-      // Apply a saved theme before first paint to avoid a flash.
-      const t = localStorage.getItem('theme');
-      if (t) document.documentElement.dataset.theme = t;
-    </script>
   </head>
   <body>
     <nav class="nav">
@@ -34,7 +29,6 @@ const nav = [
           <a class="link" href={url(href)} aria-current={path === url(href) ? 'page' : undefined}>{label}</a>
         ))}
         <a class="link" href={GITHUB}>GitHub</a>
-        <button class="theme-toggle" type="button" aria-label="Toggle dark mode">Theme</button>
       </div>
     </nav>
     <main>
@@ -48,16 +42,6 @@ const nav = [
     <script>
       import '../scripts/charts';
 
-      // Theme toggle: cycles to the opposite of what is currently shown and remembers it.
-      document.querySelector('.theme-toggle')?.addEventListener('click', () => {
-        const root = document.documentElement;
-        const dark = root.dataset.theme
-          ? root.dataset.theme === 'dark'
-          : matchMedia('(prefers-color-scheme: dark)').matches;
-        root.dataset.theme = dark ? 'light' : 'dark';
-        localStorage.setItem('theme', root.dataset.theme);
-        window.dispatchEvent(new Event('themechange'));
-      });
 
       // Click any figure to view it full-size.
       const box = document.querySelector<HTMLDivElement>('.lightbox')!;

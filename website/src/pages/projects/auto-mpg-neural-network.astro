@@ -52,10 +52,9 @@ const testSpec = {
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
 const origin: Record<number, string> = { 1: 'USA', 2: 'Europe', 3: 'Japan' };
 ---
-<Base title="Auto MPG: neural network">
+<Base title="Auto MPG: Neural Network">
   <ProjectHeader
-    eyebrow="Project 4 · Neural networks"
-    title="Does a wider network generalize better?"
+    title="Auto MPG: Neural Network"
     lede="A one-hidden-layer ReLU network in PyTorch, trained to predict MPG. Two hidden widths (8 and 32 units) are compared under identical settings. The network is selected on validation RMSE, then evaluated once on the test set against ordinary linear regression."
     chips={['PyTorch', 'MLP', 'Adam', 'Train / validation / test', 'Linear-regression baseline']}
     folder={P}
