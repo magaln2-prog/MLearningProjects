@@ -1,0 +1,13 @@
+---
+interface Props { headers: string[]; rows: (string | number)[][]; highlight?: number; numeric?: number[] }
+const { headers, rows, highlight, numeric } = Astro.props;
+const isNum = (i: number) => numeric ? numeric.includes(i) : i > 0 && rows.every((r) => typeof r[i] === 'number' || /^[-+]?[\d.,]+%?$/.test(String(r[i])));
+---
+<div class="table-wrap">
+  <table>
+    <thead><tr>{headers.map((h, i) => <th class={isNum(i) ? 'num' : ''}>{h}</th>)}</tr></thead>
+    <tbody>
+      {rows.map((r, ri) => <tr class={ri === highlight ? 'hl' : ''}>{r.map((c, i) => <td class={isNum(i) ? 'num' : ''}>{c}</td>)}</tr>)}
+    </tbody>
+  </table>
+</div>

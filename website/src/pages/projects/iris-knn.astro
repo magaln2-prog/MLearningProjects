@@ -1,0 +1,89 @@
+---
+import Base from '../../layouts/Base.astro';
+import ProjectHeader from '../../components/ProjectHeader.astro';
+import Tiles from '../../components/Tiles.astro';
+import Chart from '../../components/Chart.astro';
+import DataTable from '../../components/DataTable.astro';
+import { fmt } from '../../lib/data';
+import D from '../../data/iris-knn.json';
+
+const P = 'iris-knn';
+const cvSpec = {
+  type: 'line', markers: true, height: 300,
+  series: [
+    { name: 'Unscaled features', color: 'series-1', points: D.k_values.map((k, i) => [k, D.cv_unscaled[i]]) },
+    { name: 'Standardized features', color: 'series-2', points: D.k_values.map((k, i) => [k, D.cv_scaled[i]]) },
+  ],
+  x: { label: 'k (number of neighbors)', ticks: D.k_values, format: 'raw' },
+  y: { label: 'Mean 5-fold CV accuracy', min: 0.9, max: 1, format: 'pct0' },
+  highlight: { x: D.chosen_k, label: `chosen k = ${D.chosen_k}` },
+};
+const cmSpec = {
+  type: 'heatmap', rows: D.class_names, cols: D.class_names, values: D.confusion_matrix,
+  rowTitle: 'True', colTitle: 'Predicted', showValues: true,
+};
+const correct = D.confusion_matrix.reduce((s, r, i) => s + r[i], 0);
+const M = D.misclassified;
+const cls = D.class_names;
+---
+<Base title="Iris: k-nearest neighbors from scratch">
+  <ProjectHeader
+    eyebrow="Project 2 · Classification"
+    title="k-nearest neighbors, built from scratch"
+    lede="A kNN classifier written from scratch in NumPy, with Euclidean distance and a deterministic tie-break. k and feature scaling were chosen by stratified 5-fold cross-validation on the training set only. The held-out test set was used once at the end."
+    chips={['k-nearest neighbors', 'Cross-validation', 'NumPy', 'scikit-learn (check)', '150 flowers']}
+    folder={P}
+  />
+
+  <Tiles items={[
+    { label: 'Test accuracy', value: fmt.pct(D.test_accuracy), note: `${correct} of ${D.n_test} test flowers` },
+    { label: 'Majority-class baseline', value: fmt.pct(D.majority_baseline_accuracy), note: 'always predict the most common class' },
+    { label: 'Chosen setting', value: `k = ${D.chosen_k}`, note: `${D.chosen_scaling} features` },
+    { label: 'Agreement with scikit-learn', value: fmt.pct(D.library_agreement, 0), note: `KNeighborsClassifier, k = ${D.chosen_k}` },
+  ]} />
+
+  <h2>1 · Choosing k and scaling</h2>
+  <p class="section-intro">
+    80/20 stratified split ({D.n_train} train / {D.n_test} test). Inside cross-validation, the scaler was fit on each fold's training rows only,
+    so a validation fold never influences its own scaling. The same folds were reused for every k.
+  </p>
+  <div class="card">
+    <h3>Cross-validated accuracy vs. k</h3>
+    <p class="sub">Odd k from 1 to 21. Hover to compare the two conditions at each k.</p>
+    <Chart label="Cross-validated accuracy versus k, unscaled vs standardized" spec={cvSpec}
+      table={{ headers: ['k', 'Unscaled', 'Standardized'], rows: D.k_values.map((k, i) => [k, fmt.pct(D.cv_unscaled[i], 2), fmt.pct(D.cv_scaled[i], 2)]) }} />
+  </div>
+
+  <h2>2 · Test results</h2>
+  <div class="grid-2">
+    <div class="card">
+      <h3>Confusion matrix (test set)</h3>
+      <p class="sub">{D.n_test} held-out flowers, k = {D.chosen_k}, unscaled.</p>
+      <Chart label="Test-set confusion matrix" spec={cmSpec}
+        table={{ headers: ['True \\ Pred', ...cls], rows: cls.map((c, i) => [c, ...D.confusion_matrix[i]]) }} />
+    </div>
+    <div class="card">
+      <h3>The one misclassified flower</h3>
+      <p class="sub">A <b>{M.true}</b> predicted as <b>{M.predicted}</b>.</p>
+      <dl class="facts">
+        {Object.entries(M.features).map(([k, v]) => <><dt>{k}</dt><dd>{(v as number).toFixed(1)}</dd></>)}
+        <dt>Neighbor votes</dt><dd>{Object.entries(M.votes).map(([k, v]) => `${k} ${v}`).join(' · ')}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Prediction trace: the {D.chosen_k} nearest training flowers</h3>
+    <p class="sub">Each neighbor's distance and class show how the vote was decided.</p>
+    <DataTable
+      headers={['Rank', 'Training index', 'Distance', 'Class']}
+      rows={M.neighbors.map(([r, idx, d, c]) => [r, idx, d.toFixed(4), cls[c]])}
+      numeric={[0, 1, 2]}
+    />
+  </div>
+
+  <h2>Reproduce</h2>
+  <pre><code>cd iris-knn
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python iris_knn.py</code></pre>
+</Base>

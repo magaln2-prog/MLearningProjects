@@ -4,6 +4,8 @@ A collection of machine learning experiments covering dimensionality reduction,
 nearest-neighbor classification, linear regression, and neural networks.
 Each project is self-contained with its own code, requirements, and saved results.
 
+**Website:** https://magaln2-prog.github.io/MLearningProjects/ has interactive charts and write-ups for every project.
+
 | Project | Model | Dataset | Headline result |
 |---|---|---|---|
 | [mnist-pca-knn](mnist-pca-knn/) | PCA + k-nearest neighbors | MNIST (60,000 digits) | kNN accuracy 41.4% in 2D, 46.0% in 3D, 94.3% on all 784 pixels |
@@ -55,6 +57,19 @@ A one-hidden-layer ReLU network in PyTorch, with a 60/20/20 split that is fixed
 before preprocessing. Compares hidden widths of 8 and 32 units with learning curves.
 The model is selected on validation RMSE and evaluated once on the test set
 against an ordinary linear-regression baseline.
+
+## Website
+
+The site lives in [`website/`](website/) (Astro, static). It reads results straight from the project folders
+(CSV/JSON outputs and PNG figures), so re-running a project and pushing updates the site.
+GitHub Actions builds and deploys it to GitHub Pages on every push to `main`.
+
+```bash
+cd website
+npm install
+npm run dev      # local preview at http://localhost:4321/MLearningProjects/
+npm run build    # static output in website/dist/
+```
 
 ## License
 

@@ -1,0 +1,20 @@
+{
+  "name": "ml-projects-site",
+  "type": "module",
+  "version": "0.0.1",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "sync": "node scripts/sync-figures.mjs",
+    "predev": "node scripts/sync-figures.mjs",
+    "dev": "astro dev",
+    "prebuild": "node scripts/sync-figures.mjs",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "astro": "^7.5.0"
+  }
+}

@@ -1,0 +1,159 @@
+---
+import Base from '../../layouts/Base.astro';
+import ProjectHeader from '../../components/ProjectHeader.astro';
+import Tiles from '../../components/Tiles.astro';
+import Chart from '../../components/Chart.astro';
+import Figure from '../../components/Figure.astro';
+import DataTable from '../../components/DataTable.astro';
+import { readJson, readCsv, fmt } from '../../lib/data';
+
+const P = 'mnist-pca-knn';
+const S = readJson(`${P}/outputs/results_summary.json`);
+const pairs = readCsv(`${P}/outputs/pair_separation.csv`) as any[];
+const boundary = readCsv(`${P}/outputs/boundary_points.csv`) as any[];
+const ev = S.pca.explained_variance_table as any[];
+const knn = S.evidence.knn;
+const audit = S.audit;
+
+const accEntries = Object.entries(knn.accuracy) as [string, number][];
+const accSpec = {
+  type: 'bar',
+  categories: accEntries.map(([k]) => k),
+  series: [{ name: 'Accuracy', color: 'series-1', values: accEntries.map(([, v]) => v) }],
+  x: { label: `Mean ${knn.folds}-fold CV accuracy (k = ${knn.k}, ${fmt.int(knn.subsample_size)} images)`, min: 0, max: 1, format: 'pct0' },
+  ref: { value: knn.chance_baseline, label: `Chance ${fmt.pct(knn.chance_baseline, 0)}` },
+};
+
+const topPairs = pairs.slice(0, 10);
+const pairSpec = {
+  type: 'bar',
+  categories: topPairs.map((p) => `${p.digit_a} vs ${p.digit_b}`),
+  series: [{ name: 'Separation ratio', color: 'series-1', values: topPairs.map((p) => p.separation_ratio) }],
+  x: { label: 'Separation ratio = centroid distance ÷ mean class spread (lower = more overlap)', min: 0, format: 'f2' },
+};
+
+const digits = knn.labels as string[];
+const heatSpec = {
+  type: 'heatmap', rows: digits, cols: digits, values: knn.confusion_matrix,
+  rowTitle: 'True digit', colTitle: 'Predicted digit', showValues: false,
+};
+const diag = digits.map((_, i) => knn.confusion_matrix[i][i] / knn.confusion_matrix[i].reduce((a: number, b: number) => a + b, 0));
+---
+<Base title="MNIST: PCA + k-nearest neighbors">
+  <ProjectHeader
+    eyebrow="Project 1 · Dimensionality reduction"
+    title="How much digit structure survives in 2 or 3 dimensions?"
+    lede="MNIST's 784-pixel handwritten digits, read straight from the raw IDX binaries, audited, and projected onto their first three principal components. A k-nearest-neighbor classifier then measures how much class information each projection keeps."
+    chips={['PCA', 'k-nearest neighbors', 'scikit-learn', 'NumPy', '60,000 images']}
+    folder={P}
+  />
+
+  <Tiles items={[
+    { label: 'Images × features', value: `${fmt.int(audit.n_samples)} × ${audit.n_features}`, note: 'MNIST training set, 28 × 28 px' },
+    { label: 'Variance in PC1–PC3', value: fmt.pct(ev[2].cumulative_ratio), note: `PC1 alone: ${fmt.pct(ev[0].explained_variance_ratio)}` },
+    { label: 'Components for 95% variance', value: String(S.pca.cross_check.components_for_95pct), note: `of ${S.pca.cross_check.n_total_components}` },
+    { label: 'kNN accuracy, 2D → all pixels', value: `${fmt.pct(knn.accuracy['2D'])} → ${fmt.pct(knn.accuracy['784D (all pixels)'])}`, note: `chance = ${fmt.pct(knn.chance_baseline, 0)}` },
+  ]} />
+
+  <h2>1 · Data audit</h2>
+  <p class="section-intro">The IDX headers were checked against their magic numbers, then the arrays were checked for range, duplicates, and class balance before any modeling.</p>
+  <div class="grid-2">
+    <div class="card">
+      <h3>Audit results</h3>
+      <p class="sub">All schema checks passed.</p>
+      <dl class="facts">
+        <dt>Class balance (max ÷ min)</dt><dd>{audit.balance_ratio_max_over_min.toFixed(2)}</dd>
+        <dt>Pixel range</dt><dd>{audit.pixel_min}–{audit.pixel_max} (uint8)</dd>
+        <dt>Mean pixel intensity</dt><dd>{audit.pixel_mean.toFixed(1)}</dd>
+        <dt>Zero pixels</dt><dd>{fmt.pct(audit.pct_zero_pixels / 100)}</dd>
+        <dt>Duplicate images</dt><dd>{audit.n_duplicate_images}</dd>
+        <dt>Preprocessing</dt><dd>None: all features share one 0–255 unit, and PCA centers internally.</dd>
+      </dl>
+    </div>
+    <Figure project={P} file="sample_digits.png" alt="One sample image of each digit 0 through 9" caption="One example of each digit from the training set." />
+  </div>
+
+  <h2>2 · Principal components</h2>
+  <p class="section-intro">
+    The first three components together capture {fmt.pct(ev[2].cumulative_ratio)} of pixel variance.
+    The scikit-learn ratios match a NumPy eigendecomposition of the covariance matrix to within {S.pca.cross_check.max_abs_difference.toExponential(1)}.
+  </p>
+  <div class="card">
+    <DataTable
+      headers={['Component', 'Explained variance', 'Share', 'Cumulative']}
+      rows={ev.map((r) => [r.component, fmt.int(r.explained_variance), fmt.pct(r.explained_variance_ratio, 2), fmt.pct(r.cumulative_ratio, 2)])}
+    />
+  </div>
+  <div class="grid-2" style="margin-top:16px">
+    <Figure project={P} file="pca_2d.png" alt="Scatter of all 60,000 images on PC1 and PC2, colored by digit" caption="All 60,000 images on PC1 vs. PC2, colored by digit." />
+    <Figure project={P} file="pca_3d.png" alt="3D scatter on PC1, PC2 and PC3" caption="The same images on the first three components." />
+  </div>
+  <div style="margin-top:16px">
+    <Figure project={P} file="pca_2d_per_class.png" alt="Ten small scatter plots, one per digit, in PC1–PC2 space" caption="One panel per digit makes the overlap between classes easier to see." />
+  </div>
+
+  <h2>3 · How much class information is kept?</h2>
+  <p class="section-intro">A kNN classifier (k = {knn.k}) evaluated by {knn.folds}-fold cross-validation on a {fmt.int(knn.subsample_size)}-image subsample, in each space.</p>
+  <div class="card">
+    <h3>kNN accuracy by feature space</h3>
+    <p class="sub">Two and three components keep far less of the class information than the full 784 pixels.</p>
+    <Chart label="kNN accuracy by feature space" spec={accSpec}
+      table={{ headers: ['Feature space', 'Accuracy'], rows: accEntries.map(([k, v]) => [k, fmt.pct(v, 2)]) }} />
+  </div>
+
+  <h2>4 · Which digits overlap?</h2>
+  <p class="section-intro">
+    For each of the 45 digit pairs, the distance between class centers in 2D was divided by the classes' average spread.
+    Predictions were recorded before measuring: <b>4/9</b> and <b>3/8</b> were expected to overlap, and <b>0/1</b> to separate.
+  </p>
+  <div class="grid-2">
+    <div class="card">
+      <h3>10 most-overlapping pairs</h3>
+      <p class="sub">Pairs ranked by separation ratio.</p>
+      <Chart label="Separation ratio for the 10 most-overlapping digit pairs" spec={pairSpec}
+        table={{ headers: ['Rank', 'Pair', 'Centroid distance', 'Separation ratio'], rows: pairs.map((p) => [p.overlap_rank, `${p.digit_a} vs ${p.digit_b}`, p.centroid_distance.toFixed(1), p.separation_ratio.toFixed(3)]) }} />
+    </div>
+    <div class="card">
+      <h3>Pre-registered predictions</h3>
+      <p class="sub">Each prediction checked against the measured ranking.</p>
+      <DataTable
+        headers={['Pair', 'Expected', 'Overlap rank (of 45)', 'Ratio', 'Held?']}
+        rows={S.evidence.predictions.map((p: any) => [p.pair, p.kind, p.overlap_rank, p.separation_ratio.toFixed(2), p.prediction_held ? 'Yes' : 'No'])}
+        numeric={[2, 3]}
+      />
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>2D kNN confusion matrix</h3>
+    <p class="sub">
+      Hover a cell for its count. Per-digit recall in 2D ranges from {fmt.pct(Math.min(...diag))} (digit {digits[diag.indexOf(Math.min(...diag))]})
+      to {fmt.pct(Math.max(...diag))} (digit {digits[diag.indexOf(Math.max(...diag))]}).
+    </p>
+    <Chart label="Confusion matrix for kNN on the 2D PCA projection" spec={heatSpec}
+      table={{ headers: ['True \\ Pred', ...digits], rows: digits.map((d, i) => [d, ...knn.confusion_matrix[i]]) }} />
+  </div>
+
+  <h2>5 · Boundary points</h2>
+  <p class="section-intro">
+    {fmt.pct(S.boundary.pct_above_one / 100)} of images ({fmt.int(S.boundary.n_above_one)}) sit closer to another digit's center than their own in 2D.
+    These are the most extreme cases.
+  </p>
+  <div class="grid-2">
+    <Figure project={P} file="boundary_points.png" alt="The three most extreme boundary-point images" caption="The images with the highest boundary score." />
+    <div class="card">
+      <DataTable
+        headers={['Row', 'Label', 'Nearest other', 'Score', 'Neighbors agreeing']}
+        rows={boundary.map((b) => [b.row_index, b.true_label, b.nearest_other_class, b.boundary_score.toFixed(1), `${b.neighbors_matching_true_label} / 10`])}
+        numeric={[0, 1, 2, 3, 4]}
+      />
+      <p class="note-muted">Score = distance to own class center ÷ distance to nearest other class center (2D).</p>
+    </div>
+  </div>
+
+  <h2>Reproduce</h2>
+  <pre><code>cd mnist-pca-knn
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+# place the MNIST IDX files in data/
+.venv/bin/python run_task1.py</code></pre>
+</Base>

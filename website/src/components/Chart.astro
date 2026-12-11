@@ -1,0 +1,31 @@
+---
+// A chart = legend (for >=2 series) + client-rendered SVG + an always-available data table.
+interface Props {
+  spec: any;
+  label: string;
+  table?: { headers: string[]; rows: (string | number)[][] };
+  legend?: { name: string; color: string }[];
+}
+const { spec, label, table, legend } = Astro.props;
+const items = legend ?? (spec.series && spec.series.length > 1 ? spec.series.map((s: any) => ({ name: s.name, color: s.color })) : []);
+const isNum = (v: unknown) => typeof v === 'number' || /^-?[\d.,]+%?$/.test(String(v));
+---
+{items.length > 0 && (
+  <div class="legend">
+    {items.map((it: any) => <span><i class={spec.type === 'bar' ? 'sq' : ''} style={`background:var(--${it.color})`}></i>{it.name}</span>)}
+  </div>
+)}
+<div class="chart" data-chart data-label={label}>
+  <script is:inline type="application/json" set:html={JSON.stringify(spec)} />
+</div>
+{table && (
+  <details class="data">
+    <summary>Show data</summary>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>{table.headers.map((h, i) => <th class={i && isNum(table.rows[0]?.[i]) ? 'num' : ''}>{h}</th>)}</tr></thead>
+        <tbody>{table.rows.map((r) => <tr>{r.map((c, i) => <td class={i && isNum(c) ? 'num' : ''}>{c}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  </details>
+)}

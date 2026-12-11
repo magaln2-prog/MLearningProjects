@@ -1,0 +1,12 @@
+---
+import { tree } from '../lib/data';
+interface Props { eyebrow: string; title: string; lede: string; chips: string[]; folder: string }
+const { eyebrow, title, lede, chips, folder } = Astro.props;
+---
+<header>
+  <div class="eyebrow">{eyebrow}</div>
+  <h1>{title}</h1>
+  <p class="lede">{lede}</p>
+  <ul class="chips">{chips.map((c) => <li>{c}</li>)}</ul>
+  <p class="note-muted"><a href={tree(folder)}>View code on GitHub →</a></p>
+</header>

@@ -1,0 +1,13 @@
+---
+interface Props { items: { label: string; value: string; note?: string }[] }
+const { items } = Astro.props;
+---
+<div class="tiles">
+  {items.map((t) => (
+    <div class="tile">
+      <div class="label">{t.label}</div>
+      <div class="value">{t.value}</div>
+      {t.note && <div class="note">{t.note}</div>}
+    </div>
+  ))}
+</div>

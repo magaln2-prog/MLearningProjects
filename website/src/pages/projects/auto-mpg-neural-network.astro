@@ -1,0 +1,157 @@
+---
+import Base from '../../layouts/Base.astro';
+import ProjectHeader from '../../components/ProjectHeader.astro';
+import Tiles from '../../components/Tiles.astro';
+import Chart from '../../components/Chart.astro';
+import Figure from '../../components/Figure.astro';
+import DataTable from '../../components/DataTable.astro';
+import { readCsv } from '../../lib/data';
+
+const P = 'auto-mpg-neural-network';
+const curves = readCsv(`${P}/learning_curves.csv`) as any[];
+const val = readCsv(`${P}/results_validation.csv`) as any[];
+const test = readCsv(`${P}/results_test.csv`) as any[];
+const cases = readCsv(`${P}/test_cases.csv`) as any[];
+const split = readCsv(`${P}/split_indices.csv`) as any[];
+const counts = Object.fromEntries(['train', 'validation', 'test'].map((s) => [s, split.filter((r) => r.subset === s).length]));
+
+const widths = [8, 32];
+const yMax = Math.ceil(Math.max(...curves.map((r) => Math.max(r.train_mse, r.val_mse))) / 10) * 10;
+const curveSpec = (w: number) => ({
+  type: 'line', height: 260,
+  series: [
+    { name: 'Training MSE', color: 'series-1', points: curves.filter((r) => r.width === w).map((r) => [r.epoch, r.train_mse]) },
+    { name: 'Validation MSE', color: 'series-2', points: curves.filter((r) => r.width === w).map((r) => [r.epoch, r.val_mse]) },
+  ],
+  x: { label: 'Epoch', min: 1, max: 200, format: 'raw' },
+  y: { label: 'MSE (MPG²)', min: 0, max: yMax, format: 'raw' },
+});
+const at = (w: number, e: number) => curves.find((r) => r.width === w && r.epoch === e);
+const best = (w: number) => curves.filter((r) => r.width === w).reduce((a, b) => (b.val_mse < a.val_mse ? b : a));
+
+const selected = test.find((r) => String(r.model).includes('selected'));
+const linTest = test.find((r) => String(r.model).startsWith('Linear'));
+const valSpec = {
+  type: 'bar',
+  categories: val.map((r) => `${r.model} (${r.params} params)`),
+  series: [
+    { name: 'Train RMSE', color: 'series-1', values: val.map((r) => r.train_RMSE) },
+    { name: 'Validation RMSE', color: 'series-2', values: val.map((r) => r.val_RMSE) },
+  ],
+  x: { label: 'RMSE (MPG, lower is better)', min: 0, format: 'f2' },
+};
+const testSpec = {
+  type: 'bar',
+  categories: test.map((r) => r.model),
+  series: [
+    { name: 'Test RMSE', color: 'series-1', values: test.map((r) => r.test_RMSE) },
+    { name: 'Test MAE', color: 'series-2', values: test.map((r) => r.test_MAE) },
+  ],
+  x: { label: 'Error (MPG, lower is better)', min: 0, format: 'f2' },
+};
+const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
+const origin: Record<number, string> = { 1: 'USA', 2: 'Europe', 3: 'Japan' };
+---
+<Base title="Auto MPG: neural network">
+  <ProjectHeader
+    eyebrow="Project 4 · Neural networks"
+    title="Does a wider network generalize better?"
+    lede="A one-hidden-layer ReLU network in PyTorch, trained to predict MPG. Two hidden widths (8 and 32 units) are compared under identical settings. The network is selected on validation RMSE, then evaluated once on the test set against ordinary linear regression."
+    chips={['PyTorch', 'MLP', 'Adam', 'Train / validation / test', 'Linear-regression baseline']}
+    folder={P}
+  />
+
+  <Tiles items={[
+    { label: 'Selected network, test RMSE', value: `${selected.test_RMSE.toFixed(2)} MPG`, note: `${selected.model.replace(' (selected)', '')}` },
+    { label: 'Linear regression, test RMSE', value: `${linTest.test_RMSE.toFixed(2)} MPG`, note: `${(linTest.test_RMSE - selected.test_RMSE).toFixed(2)} MPG higher` },
+    { label: 'Trainable parameters', value: `${val[0].params} vs. ${val[1].params}`, note: '8 vs. 32 hidden units' },
+    { label: 'Split (rows)', value: `${counts.train} / ${counts.validation} / ${counts.test}`, note: 'train / validation / test, seed 42' },
+  ]} />
+
+  <h2>1 · Setup</h2>
+  <div class="grid-2">
+    <div class="card">
+      <h3>Architecture and training</h3>
+      <pre style="margin:6px 0 14px"><code>9 inputs → Linear(9, h) → ReLU → Linear(h, 1) → MPG</code></pre>
+      <dl class="facts">
+        <dt>Inputs</dt><dd>6 standardized numeric + 3 one-hot origin</dd>
+        <dt>Loss</dt><dd>MSE on standardized target; metrics in MPG</dd>
+        <dt>Optimizer</dt><dd>Adam, lr 0.001, batch 16</dd>
+        <dt>Budget</dt><dd>200 epochs, no early stopping</dd>
+        <dt>Seeds</dt><dd>split 42, network 42</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h3>Preventing leakage</h3>
+      <p class="sub">The split happens on row indices before any preprocessing.</p>
+      <dl class="facts">
+        <dt>Missing horsepower</dt><dd>Training median (92.0)</dd>
+        <dt>Scaling</dt><dd>Fit on training rows only</dd>
+        <dt>Origin</dt><dd>One-hot (USA / Europe / Japan)</dd>
+        <dt>Model selection</dt><dd>Validation RMSE only</dd>
+        <dt>Test set</dt><dd>Used once, after all settings were frozen</dd>
+      </dl>
+    </div>
+  </div>
+
+  <h2>2 · Learning curves</h2>
+  <p class="section-intro">
+    Training and validation MSE after every epoch, both evaluated in eval mode with the same model. Both panels share one y-axis.
+    Prediction written before training: the 32-unit network would reach lower training loss but higher validation error (overfitting).
+  </p>
+  <div class="card">
+    <div class="legend"><span><i style="background:var(--series-1)"></i>Training MSE</span><span><i style="background:var(--series-2)"></i>Validation MSE</span></div>
+    <div class="small-multiples">
+      {widths.map((w) => (
+        <div>
+          <h3>{w} hidden units</h3>
+          <p class="note-muted" style="margin:0 0 6px">
+            Epoch 200: train {at(w, 200).train_mse.toFixed(2)}, val {at(w, 200).val_mse.toFixed(2)} · lowest val {best(w).val_mse.toFixed(2)} at epoch {best(w).epoch}
+          </p>
+          <Chart label={`Learning curves for ${w} hidden units`} spec={curveSpec(w)} legend={[]}
+            table={{ headers: ['Epoch', 'Train MSE', 'Val MSE'], rows: curves.filter((r) => r.width === w && (r.epoch === 1 || r.epoch % 10 === 0)).map((r) => [r.epoch, r.train_mse.toFixed(2), r.val_mse.toFixed(2)]) }} />
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <h2>3 · Validation comparison and selection</h2>
+  <div class="card">
+    <h3>Train vs. validation RMSE</h3>
+    <p class="sub">The network with the lower validation RMSE is selected. A tie would go to the smaller network.</p>
+    <Chart label="Train and validation RMSE by model" spec={valSpec} />
+    <div style="margin-top:14px">
+      <DataTable
+        headers={['Model', 'Params', 'Train RMSE', 'Val RMSE', 'Train MAE', 'Val MAE']}
+        rows={val.map((r) => [r.model, r.params, r.train_RMSE.toFixed(3), r.val_RMSE.toFixed(3), r.train_MAE.toFixed(3), r.val_MAE.toFixed(3)])}
+        highlight={val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && r.val_RMSE < a[bi].val_RMSE ? i : bi), 0)}
+      />
+    </div>
+  </div>
+
+  <h2>4 · Final test evaluation</h2>
+  <div class="grid-2">
+    <div class="card">
+      <h3>Test-set error</h3>
+      <p class="sub">80 held-out cars, evaluated once.</p>
+      <Chart label="Test RMSE and MAE for the selected network and linear regression" spec={testSpec}
+        table={{ headers: ['Model', 'Test RMSE', 'Test MAE'], rows: test.map((r) => [r.model, r.test_RMSE.toFixed(3), r.test_MAE.toFixed(3)]) }} />
+    </div>
+    <Figure project={P} file="test_pred_vs_actual.png" alt="Predicted vs actual MPG for the selected network on 80 test cars, with y = x line" caption="Selected network: predicted vs. actual MPG on the test set, with the y = x reference line." />
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Largest test errors</h3>
+    <p class="sub">The selected network's two largest absolute errors. Error = predicted − true.</p>
+    <DataTable
+      headers={['Row', 'Cyl', 'HP', 'Weight', 'Year', 'Origin', 'True MPG', 'NN pred', 'NN error', 'LinReg pred', 'LinReg error']}
+      rows={cases.map((c) => [c.row_id, c.cylinders, c.horsepower, c.weight, `'${c.model_year}`, origin[c.origin], c.true_mpg.toFixed(1), c.nn_pred.toFixed(2), signed(c.nn_pred - c.true_mpg), c.linreg_pred.toFixed(2), signed(c.linreg_pred - c.true_mpg)])}
+      numeric={[0, 1, 2, 3, 6, 7, 8, 9, 10]}
+    />
+  </div>
+
+  <h2>Reproduce</h2>
+  <pre><code>cd auto-mpg-neural-network
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python auto_mpg_nn.py</code></pre>
+</Base>

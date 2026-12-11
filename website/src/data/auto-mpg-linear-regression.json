@@ -1,0 +1,23 @@
+{
+  "_source": "Printed output of auto-mpg-linear-regression/auto_mpg_linreg.py (re-run 2026-12-10; the script prints these numbers but does not save them).",
+  "n_samples": 398,
+  "n_train": 318,
+  "n_test": 80,
+  "features": ["weight", "horsepower", "displacement"],
+  "missing": { "weight": 0, "horsepower": 6, "displacement": 0 },
+  "intercept": 23.60817610062893,
+  "coefficients": { "weight": -4.484987240315753, "horsepower": -1.4857609905900024, "displacement": -0.8594026537550356 },
+  "weight_train_std_lb": 839.2949626585244,
+  "rmse": {
+    "baseline": { "train": 7.918094623048818, "test": 7.347332711991268 },
+    "linear_regression": { "train": 4.3402149423885845, "test": 3.843872102735829 }
+  },
+  "hand_check": {
+    "row": 198,
+    "raw": { "weight": 1795, "horsepower": 53.0, "displacement": 91.0 },
+    "standardized": [-1.39881183, -1.35301339, -0.98134964],
+    "actual": 33.0,
+    "predicted": 32.73545831641992,
+    "manual": 32.73545831641992
+  }
+}
