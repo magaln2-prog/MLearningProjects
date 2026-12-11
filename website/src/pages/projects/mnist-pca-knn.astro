@@ -35,6 +35,11 @@ const digits = knn.labels as string[];
 const heatSpec = { type: 'heatmap', rows: digits, cols: digits, values: knn.confusion_matrix, rowTitle: 'True digit', colTitle: 'Predicted digit', showValues: false };
 const diag = digits.map((_, i) => knn.confusion_matrix[i][i] / knn.confusion_matrix[i].reduce((a: number, b: number) => a + b, 0));
 const worst = diag.indexOf(Math.min(...diag)), bestD = diag.indexOf(Math.max(...diag));
+const cm = knn.confusion_matrix as number[][];
+const topErr = cm.flatMap((r, t) => r.map((n, p) => ({ t, p, n }))).filter((e) => e.t !== e.p).sort((a, b) => b.n - a.n).slice(0, 3);
+const pairOf = (a: number, b: number) => pairs.find((p) => p.digit_a === a && p.digit_b === b);
+const agree = S.pca.cross_check.max_abs_difference.toExponential(2).split('e-');
+const p07 = pairOf(0, 7), p17 = pairOf(1, 7);
 ---
 <Base title="MNIST: PCA and k-Nearest Neighbors">
   <ProjectHeader
@@ -52,12 +57,18 @@ const worst = diag.indexOf(Math.min(...diag)), bestD = diag.indexOf(Math.max(...
     { label: 'kNN accuracy using all 784 pixels', value: fmt.pct(knn.accuracy['784D (all pixels)']) },
   ]} />
 
-  <Toc items={[['data', 'Check the data'], ['pca', 'Reduce with PCA'], ['knn', 'Measure what is kept'], ['overlap', 'Find which digits overlap'], ['boundary', 'Inspect the hardest images'], ['reproduce', 'Reproduce']]} />
+  <Toc items={[['data', 'Check the data'], ['pca', 'Reduce with PCA'], ['knn', 'Measure what is kept'], ['overlap', 'Find which digits overlap'], ['boundary', 'Inspect the hardest images'], ['limits', 'What the 2D view can and cannot show'], ['reproduce', 'Reproduce']]} />
 
   <h2 id="data">1. Check the data</h2>
   <p>
-    The raw files were read byte by byte, and their headers were checked against the MNIST format. Then the images were checked for
-    valid pixel values, duplicates and class balance. All checks passed. No scaling was applied, because every pixel is already on the same 0–255 scale.
+    The raw files were read byte by byte. Each file's role comes from its own header (magic number 2051 for images, 2049 for labels), not from its filename or
+    the order the files were passed in. Every load checks the declared type, the byte count against the header's dimensions, that image and label counts match,
+    and that the feature count equals rows × columns. To test this, the files were passed in reverse order (still loaded correctly), and a truncated file and a
+    corrupted magic number were tried (both raised errors instead of loading bad data).
+  </p>
+  <p>
+    Pixel statistics are computed on all {fmt.int(audit.n_samples * audit.n_features)} pixels at once. An earlier version averaged the 784 per-column
+    standard deviations, which is not the standard deviation of the dataset.
   </p>
   <div class="block">
     <DataTable
@@ -70,6 +81,18 @@ const worst = diag.indexOf(Math.min(...diag)), bestD = diag.indexOf(Math.max(...
       ]}
       numeric={[1]}
     />
+    <p class="finding">
+      <b>What this shows:</b> the classes are close to balanced (largest is digit 1 with {fmt.int(audit.class_counts['1'])} images, smallest is digit 5 with {fmt.int(audit.class_counts['5'])}), so no resampling was needed. The mean pixel is {audit.pixel_mean.toFixed(2)} with a standard deviation of {audit.pixel_std.toFixed(2)}, but the first, second and third quartiles are all 0, because {fmt.pct(audit.pct_zero_pixels / 100, 2)} of pixels are background.
+      More than three-quarters of every image is empty. Missing values are impossible: the pixels are stored as uint8, and the byte-count check confirms nothing was truncated or padded.
+    </p>
+  </div>
+  <div class="block analysis">
+    <h3>Why no preprocessing was applied</h3>
+    <ol>
+      <li>All 784 features are already in the same unit, intensity from 0 to 255. There is no unit mismatch for scaling to fix.</li>
+      <li>Standardizing divides each pixel by its own standard deviation. Border pixels are almost always 0, so their standard deviation is tiny, and dividing by it would inflate them to the same weight as stroke pixels. The empty edges would become as influential as the digit.</li>
+      <li>PCA centers the data internally, so no separate centering step is needed.</li>
+    </ol>
   </div>
   <div class="block">
     <Figure project={P} file="sample_digits.png" alt="One sample image of each digit 0 through 9" caption="Figure 1. One example of each digit." wide />
@@ -78,23 +101,37 @@ const worst = diag.indexOf(Math.min(...diag)), bestD = diag.indexOf(Math.max(...
   <h2 id="pca">2. Reduce with PCA</h2>
   <p>
     PCA finds the directions in which the images vary most. The first three directions (components) capture {fmt.pct(ev[2].cumulative_ratio)} of the total variation.
-    The result was double-checked with a separate NumPy calculation, and the two agree.
+    The result was double-checked by a different route: building the 784 × 784 covariance matrix and diagonalizing it with NumPy, instead of scikit-learn's
+    singular value decomposition. The two agree to within {agree[0]} × 10<sup>−{agree[1]}</sup>, and the script stops with an error if they ever disagree.
   </p>
   <div class="block">
     <DataTable
       headers={['Component', 'Share of variance', 'Cumulative']}
       rows={ev.map((r) => [r.component, fmt.pct(r.explained_variance_ratio, 2), fmt.pct(r.cumulative_ratio, 2)])}
     />
+    <p class="finding">
+      <b>What this shows:</b> the 2D plot keeps {fmt.pct(ev[1].cumulative_ratio, 2)} of the variance and throws away {fmt.pct(1 - ev[1].cumulative_ratio, 2)}.
+      Adding a third component still discards {fmt.pct(1 - ev[2].cumulative_ratio, 2)}. Keeping 95% would take {S.pca.cross_check.components_for_95pct} components.
+      Every picture below shows less than a quarter of what makes one image differ from another.
+    </p>
   </div>
   <div class="block">
     <h3>All images on the first two components</h3>
     <p class="howto"><b>How to read this:</b> each dot is one image, colored by its digit. Where colors pile on top of each other, those digits are hard to separate in 2D.</p>
     <Figure project={P} file="pca_2d.png" alt="Scatter of all 60,000 images on PC1 and PC2, colored by digit" caption="Figure 2. PC1 vs. PC2, all 60,000 images." />
+    <p class="finding">
+      <b>What this shows:</b> the points are drawn in one shuffled pass, not one digit at a time. In the first version of this plot, digits were drawn in order,
+      and digit 9 (drawn last) hid most of 4 and 7, which are exactly the digits under investigation.
+    </p>
   </div>
   <div class="block">
     <h3>One panel per digit</h3>
     <p class="howto"><b>How to read this:</b> the same plot split by digit, so each digit's region can be compared directly.</p>
     <Figure project={P} file="pca_2d_per_class.png" alt="Ten small scatter plots, one per digit" caption="Figure 3. PC1 vs. PC2, one panel per digit." wide />
+    <p class="finding">
+      <b>What this shows:</b> digit 1 sits in a tight band of its own on the left. Digits 4, 7 and 9 all occupy the same region in the lower part of the plot,
+      and most other digits overlap in the middle.
+    </p>
   </div>
   <div class="block">
     <h3>Adding a third component</h3>
@@ -104,13 +141,18 @@ const worst = diag.indexOf(Math.min(...diag)), bestD = diag.indexOf(Math.max(...
   <h2 id="knn">3. Measure what is kept</h2>
   <p>
     A kNN classifier (k = {knn.k}) was trained on {fmt.int(knn.subsample_size)} images using only 2 components, only 3 components, or all 784 pixels.
-    Accuracy is the average over {knn.folds}-fold cross-validation.
+    Accuracy is the average over {knn.folds}-fold cross-validation. The same images and folds are used each time, so the number of dimensions is the only thing that changes.
   </p>
   <div class="block">
     <h3>Accuracy by number of features</h3>
     <p class="howto"><b>How to read this:</b> longer bars are better. The vertical line marks random guessing (10%).</p>
     <Chart label="kNN accuracy by feature space" spec={accSpec}
       table={{ headers: ['Features', 'Accuracy'], rows: accEntries.map(([k, v]) => [k, fmt.pct(v, 2)]) }} />
+    <p class="finding">
+      <b>What this shows:</b> with two components the classifier scores {fmt.pct(knn.accuracy['2D'], 2)}, far above chance ({fmt.pct(knn.chance_baseline, 0)})
+      but far below the {fmt.pct(knn.accuracy['784D (all pixels)'], 2)} it reaches on all 784 pixels. The 2D embedding keeps real structure, but it is badly incomplete.
+      The third component adds {fmt.pct(ev[2].explained_variance_ratio, 2)} more variance and buys {((knn.accuracy['3D'] - knn.accuracy['2D']) * 100).toFixed(1)} points of accuracy.
+    </p>
   </div>
   <div class="block">
     <h3>Which digits get confused in 2D</h3>
@@ -120,12 +162,23 @@ const worst = diag.indexOf(Math.min(...diag)), bestD = diag.indexOf(Math.max(...
     </p>
     <Chart label="Confusion matrix for kNN on the 2D projection" spec={heatSpec}
       table={{ headers: ['True \\ Predicted', ...digits], rows: digits.map((d, i) => [d, ...knn.confusion_matrix[i]]) }} />
+    <p class="finding">
+      <b>What this shows:</b> the most common mistakes are {topErr.map((e) => `${e.t} read as ${e.p} (${e.n})`).join(', ')}. All three involve 4, 7 and 9,
+      the digits that share a long vertical stroke with a crossing near the top.
+    </p>
   </div>
 
   <h2 id="overlap">4. Find which digits overlap</h2>
   <p>
     For every pair of digits, the distance between their centers in 2D was divided by how spread out they are. A low ratio means the two digits overlap.
-    Before measuring, I predicted that 4/9 and 3/8 would overlap and that 0/1 would be well separated.
+    Dividing by spread matters: two centers far apart still overlap if both digits are written in many different ways.
+    For example, 0 and 7 sit {p07.centroid_distance.toFixed(2)} apart, further than 1 and 7 at {p17.centroid_distance.toFixed(2)},
+    yet 0/7 ranks as <i>less</i> separated, because 0 and 7 are both widely spread while 1 is narrow.
+  </p>
+  <p>
+    Before any data was loaded, I predicted that 3/8 and 4/9 would overlap most: an 8 can be written very much like a 3, and a 4 whose strokes are not pointed
+    enough looks like a 9. I expected 0 and 1 to be the most different, since a 1 is never circular. The script prints these predictions with a timestamp as
+    step 0, before loading anything, so the console output shows the prediction came first.
   </p>
   <div class="block">
     <h3>The 10 most overlapping pairs</h3>
@@ -140,12 +193,18 @@ const worst = diag.indexOf(Math.min(...diag)), bestD = diag.indexOf(Math.max(...
       rows={S.evidence.predictions.map((p: any) => [p.pair, p.kind, p.overlap_rank, p.prediction_held ? 'Yes' : 'No'])}
       numeric={[2]}
     />
+    <p class="finding">
+      <b>What this shows:</b> all three predictions held. 4 and 9 are the most overlapping pair of all 45 (ratio {pairs[0].separation_ratio.toFixed(3)}), meaning their
+      centers sit closer together than either digit is wide. 0 and 1 are the most separated pair.
+    </p>
   </div>
 
   <h2 id="boundary">5. Inspect the hardest images</h2>
   <p>
-    {fmt.pct(S.boundary.pct_above_one / 100)} of images sit closer to another digit's center than to their own in 2D.
-    These are the three most extreme cases.
+    Each image was scored as its distance to its own digit's center divided by its distance to the nearest other digit's center, in 2D.
+    This rule was fixed before any image was looked at, so nothing was picked by eye. A score above 1 means the image sits closer to another digit; {fmt.int(S.boundary.n_above_one)} images ({fmt.pct(S.boundary.pct_above_one / 100)}) are above 1, so that alone does not make an image unusual.
+    Shown here is the highest-scoring image for three different digits. As an independent check that uses no centers at all, the table lists how many of each image's
+    10 nearest neighbors in 2D share its label.
   </p>
   <div class="block">
     <Figure project={P} file="boundary_points.png" alt="The three most extreme boundary images" caption="Figure 5. The images furthest into another digit's region." wide />
@@ -156,6 +215,27 @@ const worst = diag.indexOf(Math.min(...diag)), bestD = diag.indexOf(Math.max(...
       rows={boundary.map((b) => [b.row_index, b.true_label, b.nearest_other_class, `${b.neighbors_matching_true_label} of 10`])}
       numeric={[0, 1, 2, 3]}
     />
+    <p class="finding">
+      <b>What this shows:</b> all three images are labelled correctly. What is unusual is where they landed, not what they are. The 2 and the 0 are drawn small,
+      and the 8 is shifted to one side of the frame. PCA works on raw pixel values and has no notion of shape, so a digit drawn smaller or off-center lights up a
+      different set of pixels than a typical example and lands in a different region, even when it is perfectly legible.
+    </p>
+  </div>
+
+  <h2 id="limits">6. What the 2D view can and cannot show</h2>
+  <div class="analysis">
+    <p>
+      The 2D PCA embedding preserves real class structure, but not enough to separate 4, 7 and 9. Three independent measurements agree:
+    </p>
+    <ul>
+      <li>4 and 9 have a separation ratio of {pairs[0].separation_ratio.toFixed(3)}, the lowest of all 45 pairs.</li>
+      <li>kNN on the 2D coordinates reaches {fmt.pct(knn.accuracy['2D'], 2)}, against a {fmt.pct(knn.chance_baseline, 0)} chance baseline and a {fmt.pct(knn.accuracy['784D (all pixels)'], 2)} ceiling on the full pixels.</li>
+      <li>The classifier's most frequent errors are {topErr.map((e) => `${e.t} → ${e.p} (${e.n})`).join(', ')}.</li>
+    </ul>
+    <p>
+      The embedding is far better than random and far worse than the data allows, and its failures concentrate in exactly the three digits that share a long
+      vertical stroke. Keeping only {fmt.pct(ev[1].cumulative_ratio, 2)} of the variance, the projection throws away whatever distinguishes them.
+    </p>
   </div>
 
   <h2 id="reproduce">Reproduce</h2>

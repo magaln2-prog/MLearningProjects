@@ -6,7 +6,7 @@ import Toc from '../../components/Toc.astro';
 import Chart from '../../components/Chart.astro';
 import Figure from '../../components/Figure.astro';
 import DataTable from '../../components/DataTable.astro';
-import { readCsv } from '../../lib/data';
+import { readCsv, url } from '../../lib/data';
 
 const P = 'auto-mpg-neural-network';
 const curves = readCsv(`${P}/learning_curves.csv`) as any[];
@@ -52,6 +52,7 @@ const testSpec = {
 };
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
 const origin: Record<number, string> = { 1: 'USA', 2: 'Europe', 3: 'Japan' };
+const dVal = val[0].val_RMSE - val[1].val_RMSE;
 const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && r.val_RMSE < a[bi].val_RMSE ? i : bi), 0);
 ---
 <Base title="Auto MPG: Neural Network">
@@ -69,14 +70,28 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
     { label: 'Linear regression test error (RMSE)', value: `${linTest.test_RMSE.toFixed(2)} MPG` },
   ]} />
 
-  <Toc items={[['setup', 'Set up the experiment'], ['train', 'Train both networks'], ['select', 'Pick a network using the validation set'], ['test', 'Test once on unseen cars'], ['errors', 'Look at the biggest errors'], ['reproduce', 'Reproduce']]} />
+  <Toc items={[['setup', 'Set up the experiment'], ['train', 'Train both networks'], ['select', 'Pick a network using the validation set'], ['test', 'Test once on unseen cars'], ['errors', 'Look at the biggest errors'], ['limits', 'Which model to choose, and how sure'], ['reproduce', 'Reproduce']]} />
 
   <h2 id="setup">1. Set up the experiment</h2>
   <p>
     The rows were split into training (60%), validation (20%) and test (20%) sets <i>before</i> any preprocessing, with seed 42.
     Missing horsepower values were filled with the training median, numeric features were standardized using training statistics only,
-    and the car's origin was one-hot encoded. That gives 9 inputs.
+    and the car's origin was one-hot encoded. That gives 9 inputs. The row indices are saved, so every model sees exactly the same cars.
   </p>
+  <div class="block analysis">
+    <h3>Why each preprocessing step</h3>
+    <ul>
+      <li><b>Median for missing horsepower (92.0):</b> the median is less affected by unusually powerful cars than the mean.</li>
+      <li><b>Standardizing:</b> puts features with very different units (pounds, cubic inches, seconds) on the same scale for gradient-based training.</li>
+      <li><b>One-hot origin:</b> origin is a region code (USA, Europe, Japan), not an amount, so it becomes three 0/1 columns.</li>
+      <li><b>Standardized target, network only:</b> MPG was scaled with the training mean (23.261) and standard deviation (7.637) for training. Predictions are converted back to MPG before any metric is computed.</li>
+      <li><b>Car name dropped:</b> it identifies a car rather than describing it.</li>
+    </ul>
+    <p>
+      After preprocessing, the training columns have mean 0 and standard deviation 1. The validation columns are slightly off zero (about −0.16 to 0.09), which is
+      expected because they reuse the training statistics. No missing values remain.
+    </p>
+  </div>
   <div class="block">
     <DataTable
       headers={['Setting', 'Value']}
@@ -92,11 +107,28 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
       numeric={[]}
     />
   </div>
+  <div class="block">
+    <h3>Counting the parameters</h3>
+    <p class="howto">Counted by hand and checked against the PyTorch model summary. Each layer has one weight per input–output connection, plus one bias per output.</p>
+    <DataTable
+      headers={['Network', 'Hidden layer', 'Output layer', 'Total']}
+      rows={[['8 units', '9 × 8 + 8 = 80', '8 × 1 + 1 = 9', '89'], ['32 units', '9 × 32 + 32 = 320', '32 × 1 + 1 = 33', '353']]}
+      numeric={[3]}
+    />
+    <p class="finding">
+      <b>A note on the baseline:</b> the three origin columns always sum to 1, which duplicates the intercept. scikit-learn's least-squares solver still returns
+      a valid fit, so the predictions are unaffected.
+    </p>
+  </div>
 
   <h2 id="train">2. Train both networks</h2>
   <p>
-    After every epoch, both networks were scored on the training and validation sets. Before training, I predicted the 32-unit network would fit the training data
-    better but do worse on validation (overfitting).
+    After every epoch, both networks were scored on the training and validation sets, in evaluation mode and without gradient tracking.
+  </p>
+  <p>
+    <b>Prediction before running:</b> going from 8 to 32 units mostly adds room to memorize, since 238 training cars is not much for 353 parameters. The data
+    contains noise that no model can predict, and the extra parameters could end up fitting that noise instead of real patterns. I expected overfitting: the 32-unit
+    network should reach a lower training loss but a higher validation RMSE.
   </p>
   <div class="block">
     <h3>Learning curves</h3>
@@ -121,6 +153,12 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
       rows={widths.map((w) => [`${w} hidden units`, at(w, 200).train_mse.toFixed(2), at(w, 200).val_mse.toFixed(2), `${best(w).val_mse.toFixed(2)} (${best(w).epoch})`])}
       numeric={[1, 2, 3]}
     />
+    <p class="finding">
+      <b>What this shows:</b> training MSE keeps falling for all 200 epochs, and the 32-unit network is lower throughout ({at(32, 200).train_mse.toFixed(2)} vs. {at(8, 200).train_mse.toFixed(2)} at the end). Validation MSE drops quickly in the first ~25 epochs, then stays roughly flat between about 11 and 12.5.
+      The 8-unit network's best validation MSE was {best(8).val_mse.toFixed(2)} at epoch {best(8).epoch}; it rose slightly ({at(8, 150).val_mse.toFixed(2)} at epoch 150)
+      before ending at {at(8, 200).val_mse.toFixed(2)}. The 32-unit network's best was {best(32).val_mse.toFixed(2)} at epoch {best(32).epoch}.
+      At epoch 200 the gap between training and validation MSE is {(at(8, 200).val_mse - at(8, 200).train_mse).toFixed(2)} for 8 units and {(at(32, 200).val_mse - at(32, 200).train_mse).toFixed(2)} for 32 units. The best-epoch values are for reference only; the epoch-200 models are used.
+    </p>
   </div>
 
   <h2 id="select">3. Pick a network using the validation set</h2>
@@ -138,6 +176,20 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
     />
     <p class="note-muted">The selected network is in bold.</p>
   </div>
+  <div class="block analysis">
+    <h3>Did the prediction hold?</h3>
+    <p>
+      <b>The first part did:</b> the 32-unit network reached a lower training error ({val[1].train_RMSE.toFixed(3)} vs. {val[0].train_RMSE.toFixed(3)} MPG RMSE).
+      <b>The second part did not:</b> instead of a higher validation RMSE, it scored slightly lower ({val[1].val_RMSE.toFixed(3)} vs. {val[0].val_RMSE.toFixed(3)} MPG).
+    </p>
+    <p>
+      That {dVal.toFixed(3)} MPG difference is only about 2% of the typical error, and smaller than the normal epoch-to-epoch wobble of the validation curves, so it is
+      weak evidence that the larger network generalizes better. There are mild signs of the overfitting I expected: the train–validation gap grew, and the extra
+      capacity improved training RMSE about three times more than validation RMSE ({(val[0].train_RMSE - val[1].train_RMSE).toFixed(3)} vs. {dVal.toFixed(3)} MPG).
+      But the 32-unit network's validation loss never clearly rose; its lowest point came at epoch {best(32).epoch}. Overall, the larger network fits the training data
+      more closely without clearly overfitting within 200 epochs.
+    </p>
+  </div>
 
   <h2 id="test">4. Test once on unseen cars</h2>
   <p>With all settings frozen, the selected network and the linear regression baseline were each evaluated once on the {counts.test} test cars.</p>
@@ -146,11 +198,30 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
     <p class="howto"><b>How to read this:</b> shorter bars are better. RMSE weighs large mistakes more heavily, and MAE is the average size of a mistake.</p>
     <Chart label="Test RMSE and MAE for the selected network and linear regression" spec={testSpec}
       table={{ headers: ['Model', 'Test RMSE', 'Test MAE'], rows: test.map((r) => [r.model, r.test_RMSE.toFixed(3), r.test_MAE.toFixed(3)]) }} />
+    <p class="finding">
+      <b>What this shows:</b> the selected network's test RMSE is {(linTest.test_RMSE - selected.test_RMSE).toFixed(3)} MPG lower than linear regression's, and its
+      MAE is {(linTest.test_MAE - selected.test_MAE).toFixed(3)} MPG lower. The trained models were reused as they were, with no refit on training plus validation.
+      Both models score better on test than on validation (network {selected.test_RMSE.toFixed(3)} vs. {val[1].val_RMSE.toFixed(3)}; baseline {linTest.test_RMSE.toFixed(3)} vs. {val[2].val_RMSE.toFixed(3)}), which reflects which 80 cars landed in each set rather than leakage.
+    </p>
   </div>
   <div class="block">
     <h3>Predicted vs. actual MPG</h3>
     <p class="howto"><b>How to read this:</b> each dot is one test car. Dots on the dashed line were predicted exactly. Dots above it were over-predicted, and dots below it were under-predicted.</p>
     <Figure project={P} file="test_pred_vs_actual.png" alt="Predicted vs actual MPG for the selected network on 80 test cars, with y = x line" caption="Figure 1. Selected network on the test set." />
+    <p class="finding">
+      <b>What this shows:</b> in the <a href={url('projects/auto-mpg-linear-regression/')}>linear regression project</a>, predictions leveled off around 33 MPG.
+      Here the network's predictions follow the y = x line up to about 45 MPG. A likely reason is that ReLU lets the network fit curved relationships between the
+      features and MPG.
+    </p>
+  </div>
+  <div class="block analysis">
+    <h3>Which result is stronger</h3>
+    <p>
+      The clearer result is the comparison with the baseline, not the one between the two networks. The selected network beat linear regression on validation
+      ({val[1].val_RMSE.toFixed(3)} vs. {val[2].val_RMSE.toFixed(3)} MPG, about {Math.round((1 - val[1].val_RMSE / val[2].val_RMSE) * 100)}% lower), and the advantage held
+      on the test set for both RMSE (about {Math.round((1 - selected.test_RMSE / linTest.test_RMSE) * 100)}% lower) and MAE. That validation gap
+      ({(val[2].val_RMSE - val[1].val_RMSE).toFixed(3)} MPG) is about eight times the gap between the two networks ({dVal.toFixed(3)} MPG).
+    </p>
   </div>
 
   <h2 id="errors">5. Look at the biggest errors</h2>
@@ -161,6 +232,44 @@ const selIdx = val.reduce((bi, r, i, a) => (String(r.model).startsWith('NN') && 
       rows={cases.map((c) => [c.row_id, c.cylinders, c.horsepower, c.weight, `19${c.model_year}`, origin[c.origin], c.true_mpg.toFixed(1), c.nn_pred.toFixed(2), signed(c.nn_pred - c.true_mpg), c.linreg_pred.toFixed(2), signed(c.linreg_pred - c.true_mpg)])}
       numeric={[0, 1, 2, 3, 4, 6, 7, 8, 9, 10]}
     />
+    <p class="note-muted">Row 377 is a Mazda GLC Custom; row 389 is a Ford Granada L.</p>
+  </div>
+  <div class="block analysis">
+    <h3>Why these two cars?</h3>
+    <p>
+      Both models over-predict both cars, and both cars are from 1982, the last model year in the data. Only 14 of the 238 training cars are from 1982, and they
+      average 32.0 MPG compared with 23.3 for all training cars, so the models learned that a late model year signals high MPG.
+    </p>
+    <ul>
+      <li>
+        <b>Mazda GLC Custom (row 377):</b> very light (1,970 lb) with only 68 hp, and the 36 training cars under 2,100 lb average 33.0 MPG. With both signals pointing
+        up, the network predicted 38.0 MPG for a car that gets 31.0. It overshot more than linear regression here (+7.00 vs. +4.30), possibly because its extra
+        flexibility pushed further in a region with few training examples.
+      </li>
+      <li>
+        <b>Ford Granada L (row 389):</b> two of the six 6-cylinder training cars from 1980–82 are diesels (30.7 and 38.0 MPG). Diesel is not one of the seven inputs;
+        it appears only in the excluded car name. The models cannot tell diesel from gasoline cars, which may have pulled up the prediction for this gasoline car.
+      </li>
+    </ul>
+    <p>
+      Two cases cannot establish a pattern. They were chosen because they are the largest errors, so they are not representative, and they do not show which model
+      is better overall: the network did worse on row 377 and better on row 389. The model-year and diesel explanations are hypotheses that would need more data or
+      features to test. No models were changed after this inspection.
+    </p>
+  </div>
+
+  <h2 id="limits">6. Which model to choose, and how sure</h2>
+  <div class="analysis">
+    <p>
+      I would choose the selected 32-unit network over linear regression, because it had lower error on both the validation and test sets. The choice between the
+      two networks is much less clear: the 8-unit network reached nearly the same validation RMSE ({val[0].val_RMSE.toFixed(3)} MPG) with {val[0].params} instead of {val[1].params} parameters, so it is a reasonable, simpler alternative.
+    </p>
+    <p>
+      These conclusions are limited by the small evaluation sets. The same 32-unit network scored {val[1].val_RMSE.toFixed(3)} MPG on validation but {selected.test_RMSE.toFixed(3)} on test, and linear regression swings similarly, so just changing which 80 cars are evaluated moves RMSE by about 1 MPG. The {dVal.toFixed(3)} MPG difference between the networks is far smaller than that swing, and each network was trained with one split and one seed, so a different
+      split or seed could reverse which one wins. The advantage over linear regression is also smaller than the swing between sets, but it was measured on the
+      same cars for both models and points the same way on both sets and both metrics, which makes it the more reliable finding. Repeating training with several
+      seeds, or using cross-validation, would show how much these results vary.
+    </p>
   </div>
 
   <h2 id="reproduce">Reproduce</h2>

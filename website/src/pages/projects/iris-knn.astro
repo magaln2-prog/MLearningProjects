@@ -40,32 +40,75 @@ const cls = D.class_names;
     { label: "Agreement with scikit-learn's kNN", value: fmt.pct(D.library_agreement, 0), note: 'same prediction on every test flower' },
   ]} />
 
-  <Toc items={[['choose', 'Choose k and scaling'], ['test', 'Evaluate on the test set'], ['error', 'Look at the one mistake'], ['reproduce', 'Reproduce']]} />
+  <Toc items={[['build', 'Build the classifier'], ['choose', 'Choose k and scaling'], ['test', 'Evaluate on the test set'], ['error', 'Look at the one mistake'], ['limits', 'Limitations'], ['reproduce', 'Reproduce']]} />
 
-  <h2 id="choose">1. Choose k and scaling</h2>
+  <h2 id="build">1. Build the classifier</h2>
+  <p>
+    The data has 150 flowers, 50 of each species, so always guessing one species would be right about a third of the time. The four measurements are all in
+    centimeters, with no missing values, but their ranges differ: sepal length 4.3–7.9, sepal width 2.0–4.4, petal length 1.0–6.9 and petal width 0.1–2.5.
+  </p>
+  <div class="block analysis">
+    <h3>How a prediction is made</h3>
+    <ol>
+      <li>Compute the Euclidean distance from the new flower to all 120 training flowers.</li>
+      <li>Sort the training flowers by distance (<code>np.argsort</code>) and take the k nearest.</li>
+      <li>Count their species (<code>np.bincount</code>) and predict the species with the most votes.</li>
+    </ol>
+    <p>
+      <b>Tie-break rule:</b> if two species tie on votes, predict the species of the closest neighbor among the tied ones. The neighbors are already sorted
+      by distance, so this is the first tied label in the list. The rule is deterministic, and the idea is simple: when the votes tie, trust the nearest evidence.
+      A brute-force search over 120 flowers is fast enough that no index structure is needed.
+    </p>
+  </div>
+
+  <h2 id="choose">2. Choose k and scaling</h2>
   <p>
     The data was split 80/20, keeping the same mix of species in both parts. On the training part, 5-fold cross-validation was run for every odd k from 1 to 21,
-    once with the raw measurements and once with standardized measurements. Each fold fit its own scaler, so no information leaked between folds.
+    once with the raw measurements and once with standardized measurements. Scaling was treated as a setting to test, not decided in advance: standardizing puts
+    all four features on equal footing, which can change which flowers count as nearest. Each fold fit its own scaler on its own training rows, so a validation fold
+    never influenced its own scaling. The same folds were reused for every run, so only k and scaling changed.
   </p>
   <div class="block">
     <h3>Cross-validation accuracy for each k</h3>
     <p class="howto"><b>How to read this:</b> higher is better. Blue is raw measurements and orange is standardized measurements. The vertical line marks the k that was chosen. Hover to see exact values.</p>
     <Chart label="Cross-validation accuracy versus k" spec={cvSpec}
       table={{ headers: ['k', 'Unscaled', 'Standardized'], rows: D.k_values.map((k, i) => [k, fmt.pct(D.cv_unscaled[i], 2), fmt.pct(D.cv_scaled[i], 2)]) }} />
+    <p class="finding">
+      <b>What this shows:</b> unscaled features beat standardized ones across most of the range. Unscaled accuracy peaks at {fmt.pct(Math.max(...D.cv_unscaled), 1)} (k = 15 and k = 19); standardized peaks at {fmt.pct(Math.max(...D.cv_scaled), 2)} at k = 3 and then falls. Petal length and petal width have the widest
+      ranges and are also the most useful features for telling species apart. Leaving the data unscaled lets them dominate the distance; scaling dilutes them by
+      giving the weaker sepal features equal weight.
+    </p>
+    <p class="finding">
+      <b>Why k = 15 and not 19:</b> both score {fmt.pct(Math.max(...D.cv_unscaled), 1)}, but k = 15 sits in a stable region (k = 13 and k = 17 both score {fmt.pct(D.cv_unscaled[6], 2)}), while k = 19 is next to the point where accuracy drops from over-smoothing (k = 21 falls to {fmt.pct(D.cv_unscaled[10], 0)}).
+    </p>
   </div>
 
-  <h2 id="test">2. Evaluate on the test set</h2>
-  <p>With k = {D.chosen_k} and unscaled features, the classifier got {correct} of the {D.n_test} test flowers right ({fmt.pct(D.test_accuracy)}).</p>
+  <h2 id="test">3. Evaluate on the test set</h2>
+  <p>
+    With k = {D.chosen_k} and unscaled features, the classifier got {correct} of the {D.n_test} test flowers right ({fmt.pct(D.test_accuracy)}).
+    The test set had not been used before this point: not to choose k, not to decide on scaling, and not to fit a scaler.
+  </p>
   <div class="block">
     <h3>Confusion matrix</h3>
     <p class="howto"><b>How to read this:</b> rows are the true species and columns the predicted species. Numbers on the diagonal are correct predictions; anything off the diagonal is a mistake.</p>
     <Chart label="Test-set confusion matrix" spec={cmSpec} />
+    <p class="finding">
+      <b>What this shows:</b> setosa and virginica were all classified correctly; versicolor was 9 of 10, with one flower predicted as virginica.
+      With only 30 test flowers, one error moves accuracy by 3.3 points, so the test score is a noisy estimate. The cross-validation score (from 120 flowers) is more
+      stable, and the test score is the unbiased one. The two agree closely, which supports the result.
+    </p>
+  </div>
+  <div class="block analysis">
+    <h3>Checks against a baseline and a library</h3>
+    <ul>
+      <li><b>Majority baseline:</b> {fmt.pct(D.majority_baseline_accuracy)}. Because the classes are balanced, guessing the most common species lands at about one third. This is the floor that shows {fmt.pct(D.test_accuracy)} is meaningful.</li>
+      <li><b>scikit-learn comparison:</b> <code>KNeighborsClassifier</code> with the same k, split, Euclidean distance and no scaling agreed with my implementation on all 30 test flowers. No ties occurred at k = 15, so the two tie-break rules never had a chance to differ.</li>
+    </ul>
   </div>
 
-  <h2 id="error">3. Look at the one mistake</h2>
+  <h2 id="error">4. Look at the one mistake</h2>
   <p>
-    One <b>{M.true}</b> flower was predicted as <b>{M.predicted}</b>. Its measurements were
-    {Object.entries(M.features).map(([k, v]) => `${k.replace(' (cm)', '')} ${(v as number).toFixed(1)} cm`).join(', ')}.
+    One <b>{M.true}</b> flower was predicted as <b>{M.predicted}</b>. Its measurements were {Object.entries(M.features).map(([k, v]) => `${k.replace(' (cm)', '')} ${(v as number).toFixed(1)} cm`).join(', ')}.
     Of its {D.chosen_k} nearest training flowers, {M.votes.versicolor} were versicolor and {M.votes.virginica} were virginica, so the vote went to virginica.
   </p>
   <div class="block">
@@ -75,6 +118,20 @@ const cls = D.class_names;
       rows={M.neighbors.map(([r, , d, c]) => [r, (d as number).toFixed(4), cls[c as number]])}
       numeric={[0, 1]}
     />
+    <p class="finding">
+      <b>What this shows:</b> its petal measurements (5.0 cm and 1.7 cm) are unusually large for a versicolor and fall inside virginica's range, so 10 of its 15
+      neighbors were virginica. The vote was not tied, so the tie-break rule was not needed. This is a boundary case caused by the natural overlap between
+      versicolor and virginica, not a defect in the model.
+    </p>
+  </div>
+
+  <h2 id="limits">5. Limitations</h2>
+  <div class="analysis">
+    <ul>
+      <li>The versicolor/virginica overlap is built into the data. Tuning cannot fix it without risking new errors elsewhere.</li>
+      <li>The test set is small, so the accuracy is a noisy point estimate.</li>
+      <li>These findings are specific to Iris, where feature scale happens to line up with feature importance. On data whose features use arbitrary units, scaling would likely help instead.</li>
+    </ul>
   </div>
 
   <h2 id="reproduce">Reproduce</h2>

@@ -122,3 +122,10 @@ dl.facts dd { margin: 0; }
   h1 { font-size: 1.6rem; }
   main { padding-top: 28px; }
 }
+
+/* ---------- analysis: the takeaway after a chart, and longer write-ups ---------- */
+.finding { margin: 14px 0 0; padding-left: 14px; border-left: 3px solid #000; }
+.finding b:first-child { font-weight: 600; }
+.analysis p { margin: 12px 0 0; }
+.analysis ul, .analysis ol { margin: 8px 0 0; padding-left: 22px; max-width: 72ch; }
+.analysis li { margin: 4px 0; }

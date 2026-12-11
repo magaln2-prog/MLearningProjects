@@ -7,6 +7,7 @@ import Chart from '../../components/Chart.astro';
 import Figure from '../../components/Figure.astro';
 import DataTable from '../../components/DataTable.astro';
 import D from '../../data/auto-mpg-linear-regression.json';
+import { url } from '../../lib/data';
 
 const P = 'auto-mpg-linear-regression';
 const R = D.rmse;
@@ -44,25 +45,33 @@ const improvement = 1 - R.linear_regression.test / R.baseline.test;
     { label: 'Error reduction vs. baseline', value: `${(improvement * 100).toFixed(0)}%` },
   ]} />
 
-  <Toc items={[['prepare', 'Prepare the data'], ['fit', 'Fit the model'], ['evaluate', 'Evaluate on the test set'], ['check', 'Check one prediction by hand'], ['reproduce', 'Reproduce']]} />
+  <Toc items={[['prepare', 'Prepare the data'], ['fit', 'Fit the model'], ['evaluate', 'Evaluate on the test set'], ['check', 'Check one prediction by hand'], ['limits', 'Where the model falls short'], ['reproduce', 'Reproduce']]} />
 
   <h2 id="prepare">1. Prepare the data</h2>
   <p>
     The cars were split 80/20 into training and test sets. Horsepower is missing for {D.missing.horsepower} cars, and those gaps were filled with the training median.
     All three features were then standardized. Both steps were learned from the training cars only and applied unchanged to the test cars,
-    so the test set never influenced the model.
+    so the test set never influenced the model. All other columns, including the car's name, were left out.
+  </p>
+  <p>
+    Before fitting, I predicted the weight coefficient would be negative: a heavier car needs more energy, and so more fuel, to move, which lowers its miles per gallon.
   </p>
 
   <h2 id="fit">2. Fit the model</h2>
   <p>
     Because the features are standardized, each coefficient shows how much the predicted MPG changes when that feature goes up by one standard deviation.
-    Before fitting, I predicted that heavier cars would get lower MPG, which means a negative weight coefficient.
+    The intercept equals the training-set mean MPG, because an all-zero input is the average car.
   </p>
   <div class="block">
     <h3>Coefficients</h3>
     <p class="howto"><b>How to read this:</b> bars to the left of zero mean that feature lowers the predicted MPG. Longer bars have a bigger effect. The intercept (the prediction for an average car) is {D.intercept.toFixed(2)} MPG.</p>
     <Chart label="Standardized regression coefficients" spec={coefSpec}
       table={{ headers: ['Feature', 'Coefficient'], rows: coefs.map(([k, v]) => [k, v.toFixed(3)]) }} />
+    <p class="finding">
+      <b>What this shows:</b> weight has by far the largest effect. Holding horsepower and displacement fixed, a car one training standard deviation heavier
+      (about {Math.round(D.weight_train_std_lb)} lb) is predicted to get about {Math.abs(D.coefficients.weight).toFixed(2)} MPG less. The negative sign matches the prediction.
+      This is an association in the data, not proof that weight causes lower MPG.
+    </p>
   </div>
 
   <h2 id="evaluate">3. Evaluate on the test set</h2>
@@ -72,11 +81,20 @@ const improvement = 1 - R.linear_regression.test / R.baseline.test;
     <p class="howto"><b>How to read this:</b> shorter bars are better. Blue is error on the training cars and orange is error on the unseen test cars.</p>
     <Chart label="Training and test RMSE for the mean baseline and linear regression" spec={rmseSpec}
       table={{ headers: ['Model', 'Train RMSE', 'Test RMSE'], rows: [['Mean baseline', R.baseline.train.toFixed(3), R.baseline.test.toFixed(3)], ['Linear regression', R.linear_regression.train.toFixed(3), R.linear_regression.test.toFixed(3)]] }} />
+    <p class="finding">
+      <b>What this shows:</b> linear regression cuts the test error from {R.baseline.test.toFixed(2)} to {R.linear_regression.test.toFixed(2)} MPG, about {(improvement * 100).toFixed(1)}% less. Both models do slightly better on the test set than on the training set. Because the baseline shows the same pattern,
+      this reflects which 80 cars landed in the test set, not leakage.
+    </p>
   </div>
   <div class="block">
     <h3>Predicted vs. actual MPG</h3>
     <p class="howto"><b>How to read this:</b> each dot is one test car. Dots on the dashed line were predicted exactly. Dots above the line were over-predicted, and dots below were under-predicted.</p>
     <Figure project={P} file="actual_vs_predicted.png" alt="Scatter of actual vs predicted MPG for 80 test cars with a reference line" caption="Figure 1. Actual vs. predicted MPG for the 80 test cars." />
+    <p class="finding">
+      <b>What this shows:</b> the predictions level off around 33 MPG, even though some real test cars get more. The largest miss is a car that gets about 44 MPG
+      and was predicted at about 31, an error of roughly 13 MPG. The model also tends to over-predict cars in the middle range (about 17 to 27 MPG). The points
+      follow a curve, almost logarithmic, and a straight line cannot capture that.
+    </p>
   </div>
 
   <h2 id="check">4. Check one prediction by hand</h2>
@@ -90,6 +108,25 @@ const improvement = 1 - R.linear_regression.test / R.baseline.test;
       rows={D.features.map((f, i) => [f, (H.raw as any)[f], H.standardized[i].toFixed(4)])}
       numeric={[1, 2]}
     />
+    <p class="finding">
+      <b>What this shows:</b> ŷ = {D.intercept.toFixed(4)} + ({D.coefficients.weight.toFixed(4)})({H.standardized[0].toFixed(4)}) + ({D.coefficients.horsepower.toFixed(4)})({H.standardized[1].toFixed(4)})
+      + ({D.coefficients.displacement.toFixed(4)})({H.standardized[2].toFixed(4)}) ≈ {H.manual.toFixed(4)}, a residual of +{(H.actual - H.manual).toFixed(4)} MPG.
+      Every term adds to the prediction: this light, low-power car has negative z-values, and every coefficient is negative.
+    </p>
+  </div>
+
+  <h2 id="limits">5. Where the model falls short</h2>
+  <div class="analysis">
+    <p>
+      A linear model can only fit a straight line, so it cannot follow the curved relationship between these features and MPG; that is why the predictions flatten
+      out for the most efficient cars. The <a href={url('projects/auto-mpg-neural-network/')}>neural network project</a> uses the same data to test whether a
+      nonlinear model does better.
+    </p>
+    <p>
+      This dataset would not justify predictions for today's cars. The cars are from model years 1970 to 1982, and engines, transmissions, aerodynamics and materials
+      have changed since. The data also has no hybrids or electric vehicles, which do not burn gasoline the same way or at all. Predicting modern cars would be
+      extrapolation outside the data, so the model would need modern data, not just more data.
+    </p>
   </div>
 
   <h2 id="reproduce">Reproduce</h2>
