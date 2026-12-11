@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Raw / regenerable data (too large for git)
+mnist-pca-knn/data/
+mnist-pca-knn/outputs/mnist_train.csv
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

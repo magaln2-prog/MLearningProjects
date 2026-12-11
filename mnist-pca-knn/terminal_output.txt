@@ -1,0 +1,397 @@
+﻿noemima@Noemis-MacBook-Pro HW1 % python3 runTask1.py
+====================================================================
+CS 422/622 HW1 Task 1 - MNIST PCA
+====================================================================
+Run configuration (mnist_pca/config.py):
+  CSV_FILENAME             mnist_train.csv
+  CV_FOLDS                 5
+  DATA_DIR                 data
+  DEFAULT_IMAGE_FILE       train-images-idx3-ubyte
+  DEFAULT_LABEL_FILE       train-labels-idx1-ubyte
+  FIGURE_DPI               150
+  IMAGE_MAGIC              2051
+  KNN_K                    5
+  KNN_SUBSAMPLE            10000
+  LABEL_COLUMN             label
+  LABEL_MAGIC              2049
+  NEIGHBORS_FOR_AGREEMENT  10
+  N_BOUNDARY               3
+  N_COMPONENTS             3
+  OUTPUT_DIR               outputs
+  PIXEL_COLUMN_PREFIX      pixel_
+  POINT_ALPHA              0.35
+  POINT_SIZE_2D            3
+  POINT_SIZE_3D            2
+  SEED                     42
+  VARIANCE_TARGET          0.95
+  images                    data/train-images-idx3-ubyte
+  labels                    data/train-labels-idx1-ubyte
+  outdir                    outputs
+====================================================================
+
+
+STEP 0 - Predictions, stated before any measurement
+  recorded by: Noemi Magallanes
+  basis:       Shape and stroke similarity in handwritten digits, judged from raw images before the embedding was plotted or measured.
+  Expected to OVERLAP:
+    4 and 9  -  People use similar strokes writing 4 and 9.
+    3 and 8  -  People use similar strokes writing 3 and 8.
+  Expected to SEPARATE:
+    0 and 1  -  A 1 is a straight line and a 0 is a circle. It would be really hard to mix them up.
+  printed at 2026-09-16T20:47:43, before any distance or accuracy was computed
+STEP 1 - Schema verification (from file headers, not names)
+  images -> train-images-idx3-ubyte  (60000 items, 28x28 pixels)
+  labels -> train-labels-idx1-ubyte  (60000 items)
+  [PASS] image file self-identifies as images (magic 2051)
+  [PASS] label file self-identifies as labels (magic 2049)
+  [PASS] image count equals label count
+  [PASS] flattened features equal header rows x cols
+
+
+STEP 2 - Data audit
+  60,000 samples x 784 features  (X: uint8, y: int64)
+  Classes present: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    0: 5,923
+    1: 6,742
+    2: 5,958
+    3: 6,131
+    4: 5,842
+    5: 5,421
+    6: 5,918
+    7: 6,265
+    8: 5,851
+    9: 5,949
+  Balance ratio (largest/smallest class): 1.24
+  Pixel values over all 47,040,000 pixels:
+    min 0  q25 0  median 0  q75 0  max 255
+    mean 33.32  std 78.57
+  Zero (background) pixels: 80.88%
+  Values within 0-255 (dtype-guaranteed): True
+  Labels within 0-9: True
+  Duplicate images: 0
+  Preprocessing:
+    - No scaling or normalization applied.
+    - All 784 features share one 0-255 intensity unit, so standardizing would give near-empty border pixels the same weight as stroke pixels.
+    - PCA mean-centers internally; no separate centering step is needed.
+
+
+CSV export -> outputs/mnist_train.csv
+  writing 60,000 rows x 785 columns (label + 784 pixel columns)
+  wrote 104.5 MB
+  [PASS] row count preserved
+  [PASS] column count preserved
+  [PASS] label column is first and named correctly
+  [PASS] label values identical
+  [PASS] pixel values identical
+  note: dtype on reload is int64, not uint8 -- expected, and why values are compared directly
+
+
+STEP 3 - PCA fit (3 components, one fit)
+  input:  (60000, 784)  uint8
+  output: (60000, 3)  float64
+  2D view = columns 0-1 of this same result, not a second fit
+
+
+STEP 4 - Explained variance
+  PC1: 9.7047%   cumulative  9.7047%
+  PC2: 7.0959%   cumulative 16.8006%
+  PC3: 6.1691%   cumulative 22.9697%
+  2D retains 16.8006% of total variance (83.1994% discarded)
+  3D retains 22.9697% of total variance (77.0303% discarded)
+  table written to outputs/explained_variance.csv
+
+
+STEP 4 - Independent cross-check (numpy eigendecomposition)
+  component   sklearn (SVD)    numpy (covariance eigenvalues)
+  PC1         0.09704664       0.09704664
+  PC2         0.07095924       0.07095924
+  PC3         0.06169089       0.06169089
+  largest absolute difference: 5.13e-16
+  [PASS] the two methods agree
+
+
+  Full spectrum: 154 of 784 components are needed to reach 95% of variance
+
+
+STEP 5 - Figures
+  wrote outputs/sample_digits.png
+  wrote outputs/pca_2d.png
+  wrote outputs/pca_2d_per_class.png
+  wrote outputs/pca_3d.png
+
+
+STEP 6 - Pair separation in 2D (rank 1 = most overlap of 45)
+  Most overlapping pairs:
+    rank  1  4 and 9   distance 93.317   ratio 0.231
+    rank  2  7 and 9   distance 104.272   ratio 0.261
+    rank  3  5 and 8   distance 122.684   ratio 0.279
+    rank  4  2 and 3   distance 151.321   ratio 0.332
+    rank  5  5 and 6   distance 151.114   ratio 0.333
+  Most separated pairs:
+    rank 45  0 and 1   distance 1861.055   ratio 5.449
+    rank 44  1 and 4   distance 1270.121   ratio 4.035
+    rank 43  1 and 9   distance 1209.423   ratio 3.796
+    rank 42  1 and 7   distance 1167.729   ratio 3.748
+    rank 41  0 and 7   distance 1469.360   ratio 3.472
+  table written to outputs/pair_separation.csv
+
+
+STEP 6 - Predictions checked against measurement
+  [HELD] predicted overlap: 4 and 9
+      rank 1 of 45   distance 93.317   ratio 0.231
+  [HELD] predicted overlap: 3 and 8
+      rank 10 of 45   distance 282.402   ratio 0.675
+  [HELD] predicted separation: 0 and 1
+      rank 45 of 45   distance 1861.055   ratio 5.449
+
+
+STEP 6 - 5-nearest-neighbour accuracy (5-fold cross-validation, 10,000 stratified images)
+  2D                    41.42%
+  3D                    46.04%
+  784D (all pixels)     94.32%
+  chance baseline       10.00%
+  Most common 2D mistakes:
+    true 9 predicted as 4: 382 times
+    true 7 predicted as 4: 305 times
+    true 9 predicted as 7: 287 times
+    true 4 predicted as 7: 195 times
+    true 3 predicted as 2: 185 times
+  confusion matrix written to outputs/knn2d_confusion.csv
+  wrote outputs/knn2d_confusion.png
+
+
+STEP 7 - Boundary points (score = distance to own centre / distance to nearest other)
+  34,272 of 60,000 images (57.12%) sit closer to another digit's centre than their own
+  row 9449: labelled 2, nearest other class 9, score 219.359
+      10 nearest 2D neighbours: [4, 9, 9, 4, 7, 4, 7, 9, 9, 9]  (0 match its label)
+  row 59653: labelled 0, nearest other class 7, score 124.392
+      10 nearest 2D neighbours: [4, 7, 7, 4, 7, 9, 5, 4, 4, 7]  (0 match its label)
+  row 1974: labelled 8, nearest other class 6, score 115.437
+      10 nearest 2D neighbours: [5, 2, 2, 6, 8, 6, 6, 6, 6, 2]  (1 match its label)
+  table written to outputs/boundary_points.csv
+  wrote outputs/boundary_points.png
+
+
+Results written to outputs/results_summary.json
+
+
+--------------------------------------------------------------------
+ALL STEPS COMPLETE (0-7).
+  X:     (60000, 784)  uint8
+  y:     (60000,)  int64
+  X_pca: (60000, 3)  float64
+
+
+Everything written to outputs/:
+  boundary_points.csv
+  boundary_points.png
+  class_centroids.csv
+  explained_variance.csv
+  knn2d_confusion.csv
+  knn2d_confusion.png
+  mnist_train.csv
+  pair_separation.csv
+  pca_2d.png
+  pca_2d_per_class.png
+  pca_3d.png
+  results_summary.json
+  sample_digits.png
+--------------------------------------------------------------------
+noemima@Noemis-MacBook-Pro HW1 % python3 runTask1.py
+====================================================================
+CS 422/622 HW1 Task 1 - MNIST PCA
+====================================================================
+Run configuration (mnist_pca/config.py):
+  CSV_FILENAME             mnist_train.csv
+  CV_FOLDS                 5
+  DATA_DIR                 data
+  DEFAULT_IMAGE_FILE       train-images-idx3-ubyte
+  DEFAULT_LABEL_FILE       train-labels-idx1-ubyte
+  FIGURE_DPI               150
+  IMAGE_MAGIC              2051
+  KNN_K                    5
+  KNN_SUBSAMPLE            10000
+  LABEL_COLUMN             label
+  LABEL_MAGIC              2049
+  NEIGHBORS_FOR_AGREEMENT  10
+  N_BOUNDARY               3
+  N_COMPONENTS             3
+  OUTPUT_DIR               outputs
+  PIXEL_COLUMN_PREFIX      pixel_
+  POINT_ALPHA              0.35
+  POINT_SIZE_2D            3
+  POINT_SIZE_3D            2
+  SEED                     42
+  VARIANCE_TARGET          0.95
+  images                    data/train-images-idx3-ubyte
+  labels                    data/train-labels-idx1-ubyte
+  outdir                    outputs
+====================================================================
+
+
+STEP 0 - Predictions, stated before any measurement
+  recorded by: Noemi Magallanes
+  basis:       Shape and stroke similarity in handwritten digits, judged from raw images before the embedding was plotted or measured.
+  Expected to OVERLAP:
+    4 and 9  -  People use similar strokes writing 4 and 9.
+    3 and 8  -  People use similar strokes writing 3 and 8.
+  Expected to SEPARATE:
+    0 and 1  -  A 1 is a straight line and a 0 is a circle. It would be really hard to mix them up.
+  printed at 2026-09-16T20:50:21, before any distance or accuracy was computed
+STEP 1 - Schema verification (from file headers, not names)
+  images -> train-images-idx3-ubyte  (60000 items, 28x28 pixels)
+  labels -> train-labels-idx1-ubyte  (60000 items)
+  [PASS] image file self-identifies as images (magic 2051)
+  [PASS] label file self-identifies as labels (magic 2049)
+  [PASS] image count equals label count
+  [PASS] flattened features equal header rows x cols
+
+
+STEP 2 - Data audit
+  60,000 samples x 784 features  (X: uint8, y: int64)
+  Classes present: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    0: 5,923
+    1: 6,742
+    2: 5,958
+    3: 6,131
+    4: 5,842
+    5: 5,421
+    6: 5,918
+    7: 6,265
+    8: 5,851
+    9: 5,949
+  Balance ratio (largest/smallest class): 1.24
+  Pixel values over all 47,040,000 pixels:
+    min 0  q25 0  median 0  q75 0  max 255
+    mean 33.32  std 78.57
+  Zero (background) pixels: 80.88%
+  Values within 0-255 (dtype-guaranteed): True
+  Labels within 0-9: True
+  Duplicate images: 0
+  Preprocessing:
+    - No scaling or normalization applied.
+    - All 784 features share one 0-255 intensity unit, so standardizing would give near-empty border pixels the same weight as stroke pixels.
+    - PCA mean-centers internally; no separate centering step is needed.
+
+
+CSV export -> outputs/mnist_train.csv
+  writing 60,000 rows x 785 columns (label + 784 pixel columns)
+  wrote 104.5 MB
+  [PASS] row count preserved
+  [PASS] column count preserved
+  [PASS] label column is first and named correctly
+  [PASS] label values identical
+  [PASS] pixel values identical
+  note: dtype on reload is int64, not uint8 -- expected, and why values are compared directly
+
+
+STEP 3 - PCA fit (3 components, one fit)
+  input:  (60000, 784)  uint8
+  output: (60000, 3)  float64
+  2D view = columns 0-1 of this same result, not a second fit
+
+
+STEP 4 - Explained variance
+  PC1: 9.7047%   cumulative  9.7047%
+  PC2: 7.0959%   cumulative 16.8006%
+  PC3: 6.1691%   cumulative 22.9697%
+  2D retains 16.8006% of total variance (83.1994% discarded)
+  3D retains 22.9697% of total variance (77.0303% discarded)
+  table written to outputs/explained_variance.csv
+
+
+STEP 4 - Independent cross-check (numpy eigendecomposition)
+  component   sklearn (SVD)    numpy (covariance eigenvalues)
+  PC1         0.09704664       0.09704664
+  PC2         0.07095924       0.07095924
+  PC3         0.06169089       0.06169089
+  largest absolute difference: 5.13e-16
+  [PASS] the two methods agree
+
+
+  Full spectrum: 154 of 784 components are needed to reach 95% of variance
+
+
+STEP 5 - Figures
+  wrote outputs/sample_digits.png
+  wrote outputs/pca_2d.png
+  wrote outputs/pca_2d_per_class.png
+  wrote outputs/pca_3d.png
+
+
+STEP 6 - Pair separation in 2D (rank 1 = most overlap of 45)
+  Most overlapping pairs:
+    rank  1  4 and 9   distance 93.317   ratio 0.231
+    rank  2  7 and 9   distance 104.272   ratio 0.261
+    rank  3  5 and 8   distance 122.684   ratio 0.279
+    rank  4  2 and 3   distance 151.321   ratio 0.332
+    rank  5  5 and 6   distance 151.114   ratio 0.333
+  Most separated pairs:
+    rank 45  0 and 1   distance 1861.055   ratio 5.449
+    rank 44  1 and 4   distance 1270.121   ratio 4.035
+    rank 43  1 and 9   distance 1209.423   ratio 3.796
+    rank 42  1 and 7   distance 1167.729   ratio 3.748
+    rank 41  0 and 7   distance 1469.360   ratio 3.472
+  table written to outputs/pair_separation.csv
+
+
+STEP 6 - Predictions checked against measurement
+  [HELD] predicted overlap: 4 and 9
+      rank 1 of 45   distance 93.317   ratio 0.231
+  [HELD] predicted overlap: 3 and 8
+      rank 10 of 45   distance 282.402   ratio 0.675
+  [HELD] predicted separation: 0 and 1
+      rank 45 of 45   distance 1861.055   ratio 5.449
+
+
+STEP 6 - 5-nearest-neighbour accuracy (5-fold cross-validation, 10,000 stratified images)
+  2D                    41.42%
+  3D                    46.04%
+  784D (all pixels)     94.32%
+  chance baseline       10.00%
+  Most common 2D mistakes:
+    true 9 predicted as 4: 382 times
+    true 7 predicted as 4: 305 times
+    true 9 predicted as 7: 287 times
+    true 4 predicted as 7: 195 times
+    true 3 predicted as 2: 185 times
+  confusion matrix written to outputs/knn2d_confusion.csv
+  wrote outputs/knn2d_confusion.png
+
+
+STEP 7 - Boundary points (score = distance to own centre / distance to nearest other)
+  34,272 of 60,000 images (57.12%) sit closer to another digit's centre than their own
+  row 9449: labelled 2, nearest other class 9, score 219.359
+      10 nearest 2D neighbours: [4, 9, 9, 4, 7, 4, 7, 9, 9, 9]  (0 match its label)
+  row 59653: labelled 0, nearest other class 7, score 124.392
+      10 nearest 2D neighbours: [4, 7, 7, 4, 7, 9, 5, 4, 4, 7]  (0 match its label)
+  row 1974: labelled 8, nearest other class 6, score 115.437
+      10 nearest 2D neighbours: [5, 2, 2, 6, 8, 6, 6, 6, 6, 2]  (1 match its label)
+  table written to outputs/boundary_points.csv
+  wrote outputs/boundary_points.png
+
+
+Results written to outputs/results_summary.json
+
+
+--------------------------------------------------------------------
+ALL STEPS COMPLETE (0-7).
+  X:     (60000, 784)  uint8
+  y:     (60000,)  int64
+  X_pca: (60000, 3)  float64
+
+
+Everything written to outputs/:
+  boundary_points.csv
+  boundary_points.png
+  class_centroids.csv
+  explained_variance.csv
+  knn2d_confusion.csv
+  knn2d_confusion.png
+  mnist_train.csv
+  pair_separation.csv
+  pca_2d.png
+  pca_2d_per_class.png
+  pca_3d.png
+  results_summary.json
+  sample_digits.png

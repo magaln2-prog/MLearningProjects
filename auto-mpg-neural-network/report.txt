@@ -1,0 +1,269 @@
+CS422 HW4 - Neural Network Implementation (Auto MPG)
+====================================================
+
+TASK 1 - EXPERIMENTAL SETUP
+---------------------------
+
+Dataset
+- Source: UCI Machine Learning Repository, Auto MPG (id = 9), loaded with
+  the ucimlrepo package.
+- Number of samples used: 398.
+- Target: mpg (miles per gallon).
+- Inputs (7 predictors): displacement, cylinders, horsepower, weight,
+  acceleration, model_year, origin.
+- Excluded: car_name, because it is a text label that identifies a car
+  rather than describing it, and mpg, because it is the target.
+- Missing values: horsepower has 6 missing values. No other column has
+  missing values.
+
+Data split
+- The split was made on row indices before any preprocessing, using a
+  fixed split seed of 42.
+- It was done in two stages with scikit-learn's train_test_split:
+    1. 20% of all rows were held out as the test set.
+    2. 25% of the remaining 80% was taken as the validation set
+       (0.25 x 0.80 = 20% of all rows), leaving 60% for training.
+- The split is not stratified because mpg is a continuous target.
+- The row indices of each subset are saved in split_indices.csv, so every
+  model uses exactly the same training, validation and test rows.
+
+    Subset       Rows    Share
+    Train         238     ~60%
+    Validation     80      20%
+    Test           80      20%
+
+- The test set is not used to make any decisions. It is evaluated only once,
+  after the network is selected and all settings are frozen.
+
+Preprocessing
+Every transformation was fitted on the training rows only and then applied
+unchanged to the validation and test rows. This prevents information from
+the validation and test cars from leaking into training.
+
+- Missing horsepower: filled with the training median (92.0). The median
+  was used because it is less affected by unusually powerful cars than
+  the mean.
+- Numeric features (displacement, cylinders, horsepower, weight,
+  acceleration, model_year): standardized to mean 0 and standard deviation
+  1 using the training mean and standard deviation. This puts features
+  with very different units on the same scale, which helps gradient-based
+  training of the network.
+- origin: one-hot encoded into three 0/1 columns (origin_1 = USA,
+  origin_2 = Europe, origin_3 = Japan). Origin is a region code, not an
+  amount, so it should not be treated as a number where Japan (3) is
+  "three times" USA (1).
+- Resulting input dimension: 6 numeric + 3 origin columns = 9 inputs.
+- Target scaling (network only): mpg was standardized using the training
+  targets (mean = 23.261, std = 7.637). The network's predictions are
+  converted back to MPG before any metric is computed, so all reported
+  errors are in MPG.
+
+Checks: after preprocessing, the training numeric columns have mean 0 and
+standard deviation 1. The validation columns are slightly off zero (between
+about -0.16 and 0.09), which is expected because they reuse the training
+statistics. No missing values remain in any subset.
+
+Neural network architecture (PyTorch)
+- Input dimension: 9 (the preprocessed features above).
+- Hidden layer: one fully connected layer with 8 units, a bias, and ReLU
+  activation, ReLU(z) = max(0, z). ReLU lets the network represent
+  nonlinear relationships that a linear model cannot.
+- Output layer: one fully connected unit with a bias and no activation
+  (linear output), because mpg is a continuous value that can be any
+  real number.
+- Output dimension: 1 (predicted mpg, in standardized units, converted
+  back to MPG for evaluation).
+- Loss: mean squared error (MSE), the standard loss for regression.
+
+    9 inputs -> Linear(9, 8) -> ReLU -> Linear(8, 1) -> predicted mpg
+
+Parameter count (calculated by hand and checked against the PyTorch model
+summary; both give 89)
+
+    Layer    Weights          Biases   Total
+    Hidden   9 x 8 = 72       8        80
+    Output   8 x 1 = 8        1        9
+    Total                              89
+
+PyTorch stores the hidden weights with shape (8, 9), i.e. (outputs,
+inputs). The number of weights is the same.
+
+Training settings
+- Optimizer: Adam, learning rate 0.001.
+- Batch size: 16, with the training rows shuffled every epoch (238 rows =
+  15 batches per epoch).
+- Training budget: a fixed 200 epochs. Early stopping is disabled, and the
+  model after epoch 200 is the one that is evaluated.
+- The network is trained on the standardized target. MSE is computed in
+  MPG^2 for the learning curves, after converting predictions back to MPG.
+- After every epoch, the same current model is evaluated in evaluation
+  mode (model.eval(), no gradient tracking) on both the training set and
+  the validation set, so the two loss curves are directly comparable.
+- No corrections to the starting settings were needed: training loss fell
+  from 50.08 MPG^2 after epoch 1 to 5.15 MPG^2 after epoch 200, so the
+  network trained successfully.
+
+Baseline
+- Ordinary linear regression with an intercept (scikit-learn
+  LinearRegression), fitted on the same 238 training rows and the same 9
+  preprocessed features as the network, with the target in MPG.
+- Parameters: 9 coefficients + 1 intercept = 10.
+- The three origin columns always sum to 1, which duplicates the
+  intercept. scikit-learn's least-squares solver still returns a valid
+  fit, so the predictions are not affected; only the individual origin
+  coefficients are not uniquely defined.
+
+Random seeds and library versions
+- Split seed: 42. Network seed: 42 (sets the initial weights and the
+  batch shuffling order).
+- Python 3.14.7, PyTorch 2.15.0, scikit-learn 1.9.1, pandas 3.1.1,
+  NumPy 2.5.5.
+
+
+TASK 2 - EFFECT OF MODEL CAPACITY
+---------------------------------
+
+Prediction (written before running the 8- and 32-unit networks)
+Going from 8 to 32 units mostly adds room to memorize, since 238 training cars is not much to work with for 353 parameters.
+Because the data contains noise that no model can predict, the extra parameters could end up fitting that noise instead of real patterns.
+I therefore expect overfitting: the 32-unit network should reach a lower training loss than the 8-unit network, but a higher validation RMSE.
+
+Controlled comparison
+Only the hidden-layer width was changed (8 -> 32 units). Both networks used
+the same split (seed 42), the same preprocessing, ReLU activation, linear
+output, MSE loss, Adam with learning rate 0.001, batch size 16, 200 epochs
+with no early stopping, and network seed 42. Each network was built and
+trained from scratch.
+
+Parameter counts (by hand, checked against the PyTorch model summary)
+
+    Network     Hidden layer             Output layer       Total
+    8 units     9 x 8 + 8   = 80         8 x 1 + 1  = 9     89
+    32 units    9 x 32 + 32 = 320        32 x 1 + 1 = 33    353
+
+Learning curves (learning_curves.png)
+Training and validation MSE in MPG^2, computed after every epoch with the
+same current model in evaluation mode. No regularization penalty is
+included. The values are also saved in learning_curves.csv.
+
+    Epoch   Train MSE 8   Train MSE 32   Val MSE 8   Val MSE 32
+    1          50.08         44.87          72.75       57.80
+    10         18.30         10.89          28.67       15.81
+    25          8.49          7.59          12.62       12.79
+    50          7.25          6.13          11.61       12.43
+    100         6.26          5.09          11.99       12.24
+    150         5.56          4.55          12.27       11.78
+    200         5.15          4.21          11.78       11.32
+
+Observations from the curves:
+- Both networks' training MSE keeps decreasing for all 200 epochs.
+  The 32-unit network is lower at every epoch shown, ending at 4.21
+  vs. 5.15.
+- Validation MSE drops quickly in the first ~25 epochs for both networks,
+  then stays roughly flat between about 11 and 12.5.
+- 8 units: the lowest validation MSE was 11.45 at epoch 66. It then rose
+  slightly (12.27 at epoch 150) before ending at 11.78.
+- 32 units: the lowest validation MSE was 11.23 at epoch 193, close to
+  the end of training.
+- These best-epoch values are for reference only. Early stopping was
+  disabled, so the epoch-200 models are the ones used.
+- The gap between training and validation MSE at epoch 200 is
+  11.78 - 5.15 = 6.63 for 8 units and 11.32 - 4.21 = 7.11 for 32 units.
+
+Validation results (epoch-200 models; metrics in MPG)
+
+    Model               Params   Train RMSE   Val RMSE   Train MAE   Val MAE
+    NN 8 hidden            89      2.269        3.432      1.711       2.425
+    NN 32 hidden          353      2.052        3.364      1.515       2.336
+    Linear regression      10      3.192        3.912      2.502       2.942
+
+Network selection
+The network was chosen by validation RMSE only, before the test set was
+used. The 32-unit network had the lower validation RMSE (3.364 vs. 3.432),
+so it is the selected network. There was no tie; a tie would have gone to
+the 8-unit network. All settings were frozen at this point.
+
+Comparison with my prediction
+[TODO - in your own words: which parts of the prediction held (training
+loss) and which did not (validation RMSE)? Is a 0.068 MPG difference on
+80 validation cars strong evidence either way?]
+
+Final test evaluation
+After selection, all settings were frozen and the test set (80 cars) was
+used once. The trained models were reused as they were; there was no refit
+on training + validation data. Results are also saved in results_test.csv.
+
+    Model                       Test RMSE (MPG)   Test MAE (MPG)
+    NN 32 hidden (selected)          2.263             1.730
+    Linear regression                2.909             2.333
+
+The selected network's test RMSE is 0.646 MPG lower than the baseline's,
+and its MAE is 0.604 MPG lower. Both models have a lower RMSE on test than
+on validation (network 2.263 vs. 3.364; baseline 2.909 vs. 3.912).
+
+Required test figure: test_pred_vs_actual.png
+Predicted vs. actual MPG for the selected network on the 80 test cars, with
+the y = x line marking perfect predictions. Points above the line are
+over-predictions and points below it are under-predictions.
+
+Interpretation
+[TODO - in your own words, using at least two numbers from the tables
+above: did the larger network improve generalization, show signs of
+overfitting, or stay hard to optimize? How does the selected network
+compare with the baseline? Remember that a lower training loss alone
+does not show better generalization.]
+
+Inspected test cases (the selected network's two largest absolute errors;
+also saved in test_cases.csv)
+
+    row_id  car                 cyl  hp   weight  accel  year  origin
+    377     mazda glc custom    4    68   1970    17.6   82    3 (Japan)
+    389     ford granada l      6    112  2835    14.7   82    1 (USA)
+
+    row_id  true mpg   NN pred   NN error   LinReg pred   LinReg error
+    377     31.0       38.00     +7.00      35.30         +4.30
+    389     22.0       27.52     +5.52      28.55         +6.55
+
+(error = predicted - true; both cases are over-predictions by both models)
+
+Facts that may help the explanation:
+- Both cars are from the last model year in the data (1982). Only 14 of
+  the 238 training cars are from 1982.
+- For row 377, the network's error is larger than the baseline's.
+  For row 389, the baseline's error is larger.
+
+[TODO - in your own words: what do these two cases suggest (for example,
+light, late-model cars being predicted as more efficient than they are),
+and what can two cases NOT establish? No models were changed after this
+inspection.]
+
+
+LIMITATIONS
+-----------
+[TODO - which model you would choose and why. How does the small test set
+(80 cars) and validation set (80 cars), a single split, and a single
+training seed limit the conclusions? How large are the differences
+compared with that uncertainty?]
+
+
+REPRODUCIBILITY
+---------------
+From the auto-mpg-neural-network folder:
+
+    python3 -m venv .venv
+    .venv/bin/pip install -r requirements.txt
+    .venv/bin/python auto_mpg_nn.py
+
+The script downloads the data, creates the fixed split (saved in
+split_indices.csv), trains the baseline and both networks, prints all
+results, and saves the tables (results_validation.csv, results_test.csv,
+learning_curves.csv, test_cases.csv) and the figures (learning_curves.png,
+test_pred_vs_actual.png). All seeds are fixed, so rerunning gives the same
+numbers.
+
+
+AI-USE RECORD
+-------------
+[TODO - tool and model (Claude Code, Claude Opus 5.5), the date(s) used,
+what you asked for, what you accepted, modified or rejected, and how you
+verified the output.]

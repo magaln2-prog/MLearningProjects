@@ -1,0 +1,856 @@
+{
+  "schema": {
+    "images": {
+      "file": "train-images-idx3-ubyte",
+      "magic": 2051,
+      "kind": "images",
+      "n_items": 60000,
+      "rows": 28,
+      "cols": 28
+    },
+    "labels": {
+      "file": "train-labels-idx1-ubyte",
+      "magic": 2049,
+      "kind": "labels",
+      "n_items": 60000
+    },
+    "checks": {
+      "image file self-identifies as images (magic 2051)": true,
+      "label file self-identifies as labels (magic 2049)": true,
+      "image count equals label count": true,
+      "flattened features equal header rows x cols": true
+    }
+  },
+  "audit": {
+    "n_samples": 60000,
+    "n_features": 784,
+    "X_dtype": "uint8",
+    "y_dtype": "int64",
+    "class_labels": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "class_counts": {
+      "0": 5923,
+      "1": 6742,
+      "2": 5958,
+      "3": 6131,
+      "4": 5842,
+      "5": 5421,
+      "6": 5918,
+      "7": 6265,
+      "8": 5851,
+      "9": 5949
+    },
+    "balance_ratio_max_over_min": 1.243681977494927,
+    "pixel_min": 0.0,
+    "pixel_max": 255.0,
+    "pixel_mean": 33.318421449829934,
+    "pixel_std": 78.56748998339798,
+    "pixel_q0": 0.0,
+    "pixel_q25": 0.0,
+    "pixel_q50": 0.0,
+    "pixel_q75": 0.0,
+    "pixel_q100": 255.0,
+    "pct_zero_pixels": 80.87977040816327,
+    "dtype_bounds_ok": true,
+    "labels_in_range": true,
+    "n_duplicate_images": 0,
+    "preprocessing": [
+      "No scaling or normalization applied.",
+      "All 784 features share one 0-255 intensity unit, so standardizing would give near-empty border pixels the same weight as stroke pixels.",
+      "PCA mean-centers internally; no separate centering step is needed."
+    ]
+  },
+  "csv": {
+    "path": "outputs/mnist_train.csv",
+    "size_mb": 104.50718879699707,
+    "shape": [
+      60000,
+      785
+    ],
+    "checks": {
+      "row count preserved": true,
+      "column count preserved": true,
+      "label column is first and named correctly": true,
+      "label values identical": true,
+      "pixel values identical": true
+    },
+    "reloaded_pixel_dtype": "int64"
+  },
+  "pca": {
+    "explained_variance_table": [
+      {
+        "component": "PC1",
+        "explained_variance": 332724.6674465681,
+        "explained_variance_ratio": 0.0970466435971391,
+        "cumulative_ratio": 0.0970466435971391,
+        "percent": 9.70466435971391,
+        "cumulative_percent": 9.70466435971391
+      },
+      {
+        "component": "PC2",
+        "explained_variance": 243283.93907050186,
+        "explained_variance_ratio": 0.07095924059094473,
+        "cumulative_ratio": 0.16800588418808382,
+        "percent": 7.095924059094473,
+        "cumulative_percent": 16.80058841880838
+      },
+      {
+        "component": "PC3",
+        "explained_variance": 211507.3670582677,
+        "explained_variance_ratio": 0.06169088762368137,
+        "cumulative_ratio": 0.22969677181176518,
+        "percent": 6.169088762368137,
+        "cumulative_percent": 22.969677181176518
+      }
+    ],
+    "cross_check": {
+      "sklearn_ratios": [
+        0.0970466435971391,
+        0.07095924059094473,
+        0.06169088762368137
+      ],
+      "numpy_eigen_ratios": [
+        0.09704664359713859,
+        0.07095924059094505,
+        0.061690887623681336
+      ],
+      "max_abs_difference": 5.134781488891349e-16,
+      "methods_agree": true,
+      "variance_target": 0.95,
+      "components_for_95pct": 154,
+      "n_total_components": 784
+    }
+  },
+  "config": {
+    "CSV_FILENAME": "mnist_train.csv",
+    "CV_FOLDS": 5,
+    "DATA_DIR": "data",
+    "DEFAULT_IMAGE_FILE": "train-images-idx3-ubyte",
+    "DEFAULT_LABEL_FILE": "train-labels-idx1-ubyte",
+    "FIGURE_DPI": 150,
+    "IMAGE_MAGIC": 2051,
+    "KNN_K": 5,
+    "KNN_SUBSAMPLE": 10000,
+    "LABEL_COLUMN": "label",
+    "LABEL_MAGIC": 2049,
+    "NEIGHBORS_FOR_AGREEMENT": 10,
+    "N_BOUNDARY": 3,
+    "N_COMPONENTS": 3,
+    "OUTPUT_DIR": "outputs",
+    "PIXEL_COLUMN_PREFIX": "pixel_",
+    "POINT_ALPHA": 0.35,
+    "POINT_SIZE_2D": 3,
+    "POINT_SIZE_3D": 2,
+    "PREDICTIONS": {
+      "recorded_by": "Noemi Magallanes",
+      "basis": "Shape and stroke similarity in handwritten digits, judged from raw images before the embedding was plotted or measured.",
+      "expect_overlap": [
+        {
+          "pair": [
+            4,
+            9
+          ],
+          "reason": "People use similar strokes writing 4 and 9."
+        },
+        {
+          "pair": [
+            3,
+            8
+          ],
+          "reason": "People use similar strokes writing 3 and 8."
+        }
+      ],
+      "expect_separation": [
+        {
+          "pair": [
+            0,
+            1
+          ],
+          "reason": "A 1 is a straight line and a 0 is a circle. It would be really hard to mix them up."
+        }
+      ]
+    },
+    "SEED": 42,
+    "VARIANCE_TARGET": 0.95,
+    "images_path": "data/train-images-idx3-ubyte",
+    "labels_path": "data/train-labels-idx1-ubyte",
+    "outdir": "outputs",
+    "csv_exported": true
+  },
+  "figures": {
+    "sample_digits": "outputs/sample_digits.png",
+    "pca_2d": "outputs/pca_2d.png",
+    "pca_2d_per_class": "outputs/pca_2d_per_class.png",
+    "pca_3d": "outputs/pca_3d.png",
+    "knn2d_confusion": "outputs/knn2d_confusion.png",
+    "boundary_points": "outputs/boundary_points.png"
+  },
+  "evidence": {
+    "pair_separation": [
+      {
+        "overlap_rank": 1,
+        "digit_a": 4,
+        "digit_b": 9,
+        "centroid_distance": 93.31746474581568,
+        "spread_a": 399.55120355692964,
+        "spread_b": 407.2792496624506,
+        "separation_ratio": 0.2313186478608098
+      },
+      {
+        "overlap_rank": 2,
+        "digit_a": 7,
+        "digit_b": 9,
+        "centroid_distance": 104.27224317772009,
+        "spread_a": 393.24983987851647,
+        "spread_b": 407.2792496624506,
+        "separation_ratio": 0.26050831766153815
+      },
+      {
+        "overlap_rank": 3,
+        "digit_a": 5,
+        "digit_b": 8,
+        "centroid_distance": 122.68423653523402,
+        "spread_a": 467.7951783981565,
+        "spread_b": 410.5449381787048,
+        "separation_ratio": 0.27935473791944976
+      },
+      {
+        "overlap_rank": 4,
+        "digit_a": 2,
+        "digit_b": 3,
+        "centroid_distance": 151.32129214288827,
+        "spread_a": 486.2398200263229,
+        "spread_b": 425.6851037214748,
+        "separation_ratio": 0.33187225878418414
+      },
+      {
+        "overlap_rank": 5,
+        "digit_a": 5,
+        "digit_b": 6,
+        "centroid_distance": 151.113794126249,
+        "spread_a": 467.7951783981565,
+        "spread_b": 438.7811531599913,
+        "separation_ratio": 0.3333724670850985
+      },
+      {
+        "overlap_rank": 6,
+        "digit_a": 2,
+        "digit_b": 8,
+        "centroid_distance": 155.72245592696447,
+        "spread_a": 486.2398200263229,
+        "spread_b": 410.5449381787048,
+        "separation_ratio": 0.3472905945427819
+      },
+      {
+        "overlap_rank": 7,
+        "digit_a": 2,
+        "digit_b": 5,
+        "centroid_distance": 172.96718332014476,
+        "spread_a": 486.2398200263229,
+        "spread_b": 467.7951783981565,
+        "separation_ratio": 0.36260133769890557
+      },
+      {
+        "overlap_rank": 8,
+        "digit_a": 4,
+        "digit_b": 7,
+        "centroid_distance": 196.31110402196788,
+        "spread_a": 399.55120355692964,
+        "spread_b": 393.24983987851647,
+        "separation_ratio": 0.49523422212284846
+      },
+      {
+        "overlap_rank": 9,
+        "digit_a": 6,
+        "digit_b": 8,
+        "centroid_distance": 256.7897348135941,
+        "spread_a": 438.7811531599913,
+        "spread_b": 410.5449381787048,
+        "separation_ratio": 0.6046905598033511
+      },
+      {
+        "overlap_rank": 10,
+        "digit_a": 3,
+        "digit_b": 8,
+        "centroid_distance": 282.4015373353752,
+        "spread_a": 425.6851037214748,
+        "spread_b": 410.5449381787048,
+        "separation_ratio": 0.675415909941885
+      },
+      {
+        "overlap_rank": 11,
+        "digit_a": 2,
+        "digit_b": 6,
+        "centroid_distance": 319.2072489084364,
+        "spread_a": 486.2398200263229,
+        "spread_b": 438.7811531599913,
+        "separation_ratio": 0.6901621869370153
+      },
+      {
+        "overlap_rank": 12,
+        "digit_a": 3,
+        "digit_b": 5,
+        "centroid_distance": 324.1928210412533,
+        "spread_a": 425.6851037214748,
+        "spread_b": 467.7951783981565,
+        "separation_ratio": 0.7256854516636013
+      },
+      {
+        "overlap_rank": 13,
+        "digit_a": 3,
+        "digit_b": 6,
+        "centroid_distance": 469.86752097139356,
+        "spread_a": 425.6851037214748,
+        "spread_b": 438.7811531599913,
+        "separation_ratio": 1.0870696623056761
+      },
+      {
+        "overlap_rank": 14,
+        "digit_a": 4,
+        "digit_b": 6,
+        "centroid_distance": 620.1878322350117,
+        "spread_a": 399.55120355692964,
+        "spread_b": 438.7811531599913,
+        "separation_ratio": 1.4795750808516868
+      },
+      {
+        "overlap_rank": 15,
+        "digit_a": 6,
+        "digit_b": 9,
+        "centroid_distance": 654.6087237973566,
+        "spread_a": 438.7811531599913,
+        "spread_b": 407.2792496624506,
+        "separation_ratio": 1.54742787066643
+      },
+      {
+        "overlap_rank": 16,
+        "digit_a": 4,
+        "digit_b": 5,
+        "centroid_distance": 732.3289205989336,
+        "spread_a": 399.55120355692964,
+        "spread_b": 467.7951783981565,
+        "separation_ratio": 1.688665418648984
+      },
+      {
+        "overlap_rank": 17,
+        "digit_a": 5,
+        "digit_b": 9,
+        "centroid_distance": 752.7018094735282,
+        "spread_a": 467.7951783981565,
+        "spread_b": 407.2792496624506,
+        "separation_ratio": 1.720314947704989
+      },
+      {
+        "overlap_rank": 18,
+        "digit_a": 6,
+        "digit_b": 7,
+        "centroid_distance": 724.2082143941652,
+        "spread_a": 438.7811531599913,
+        "spread_b": 393.24983987851647,
+        "separation_ratio": 1.740820283026759
+      },
+      {
+        "overlap_rank": 19,
+        "digit_a": 5,
+        "digit_b": 7,
+        "centroid_distance": 808.659952724275,
+        "spread_a": 467.7951783981565,
+        "spread_b": 393.24983987851647,
+        "separation_ratio": 1.8783221215140564
+      },
+      {
+        "overlap_rank": 20,
+        "digit_a": 8,
+        "digit_b": 9,
+        "centroid_distance": 771.4007388389632,
+        "spread_a": 410.5449381787048,
+        "spread_b": 407.2792496624506,
+        "separation_ratio": 1.8864708339704694
+      },
+      {
+        "overlap_rank": 21,
+        "digit_a": 4,
+        "digit_b": 8,
+        "centroid_distance": 765.6910688491567,
+        "spread_a": 399.55120355692964,
+        "spread_b": 410.5449381787048,
+        "separation_ratio": 1.890370856991518
+      },
+      {
+        "overlap_rank": 22,
+        "digit_a": 0,
+        "digit_b": 6,
+        "centroid_distance": 848.9809397507556,
+        "spread_a": 453.0928597535611,
+        "spread_b": 438.7811531599913,
+        "separation_ratio": 1.9038136047429508
+      },
+      {
+        "overlap_rank": 23,
+        "digit_a": 0,
+        "digit_b": 5,
+        "centroid_distance": 894.8074296127645,
+        "spread_a": 453.0928597535611,
+        "spread_b": 467.7951783981565,
+        "separation_ratio": 1.943357699397858
+      },
+      {
+        "overlap_rank": 24,
+        "digit_a": 0,
+        "digit_b": 2,
+        "centroid_distance": 918.41207415526,
+        "spread_a": 453.0928597535611,
+        "spread_b": 486.2398200263229,
+        "separation_ratio": 1.9554564509998176
+      },
+      {
+        "overlap_rank": 25,
+        "digit_a": 7,
+        "digit_b": 8,
+        "centroid_distance": 813.0534367248756,
+        "spread_a": 393.24983987851647,
+        "spread_b": 410.5449381787048,
+        "separation_ratio": 2.0230373695386095
+      },
+      {
+        "overlap_rank": 26,
+        "digit_a": 2,
+        "digit_b": 4,
+        "centroid_distance": 898.4106578799739,
+        "spread_a": 486.2398200263229,
+        "spread_b": 399.55120355692964,
+        "separation_ratio": 2.0284934797502725
+      },
+      {
+        "overlap_rank": 27,
+        "digit_a": 2,
+        "digit_b": 9,
+        "centroid_distance": 912.3469238429506,
+        "spread_a": 486.2398200263229,
+        "spread_b": 407.2792496624506,
+        "separation_ratio": 2.0421431501416865
+      },
+      {
+        "overlap_rank": 28,
+        "digit_a": 2,
+        "digit_b": 7,
+        "centroid_distance": 960.3846418311431,
+        "spread_a": 486.2398200263229,
+        "spread_b": 393.24983987851647,
+        "separation_ratio": 2.183958915298803
+      },
+      {
+        "overlap_rank": 29,
+        "digit_a": 0,
+        "digit_b": 3,
+        "centroid_distance": 971.1278974165808,
+        "spread_a": 453.0928597535611,
+        "spread_b": 425.6851037214748,
+        "separation_ratio": 2.2101780831561975
+      },
+      {
+        "overlap_rank": 30,
+        "digit_a": 0,
+        "digit_b": 8,
+        "centroid_distance": 1005.8038902531702,
+        "spread_a": 453.0928597535611,
+        "spread_b": 410.5449381787048,
+        "separation_ratio": 2.329226193344665
+      },
+      {
+        "overlap_rank": 31,
+        "digit_a": 3,
+        "digit_b": 9,
+        "centroid_distance": 1053.0906353066275,
+        "spread_a": 425.6851037214748,
+        "spread_b": 407.2792496624506,
+        "separation_ratio": 2.5285371001254426
+      },
+      {
+        "overlap_rank": 32,
+        "digit_a": 3,
+        "digit_b": 4,
+        "centroid_distance": 1043.795132850419,
+        "spread_a": 425.6851037214748,
+        "spread_b": 399.55120355692964,
+        "separation_ratio": 2.5296878570280374
+      },
+      {
+        "overlap_rank": 33,
+        "digit_a": 1,
+        "digit_b": 2,
+        "centroid_distance": 942.7880906193319,
+        "spread_a": 229.9423981514663,
+        "spread_b": 486.2398200263229,
+        "separation_ratio": 2.632816248965536
+      },
+      {
+        "overlap_rank": 34,
+        "digit_a": 3,
+        "digit_b": 7,
+        "centroid_distance": 1095.3053074470092,
+        "spread_a": 425.6851037214748,
+        "spread_b": 393.24983987851647,
+        "separation_ratio": 2.674950717408906
+      },
+      {
+        "overlap_rank": 35,
+        "digit_a": 1,
+        "digit_b": 8,
+        "centroid_distance": 871.2500641003957,
+        "spread_a": 229.9423981514663,
+        "spread_b": 410.5449381787048,
+        "separation_ratio": 2.720584825587454
+      },
+      {
+        "overlap_rank": 36,
+        "digit_a": 1,
+        "digit_b": 3,
+        "centroid_distance": 916.4467708010919,
+        "spread_a": 229.9423981514663,
+        "spread_b": 425.6851037214748,
+        "separation_ratio": 2.795632483942679
+      },
+      {
+        "overlap_rank": 37,
+        "digit_a": 1,
+        "digit_b": 5,
+        "centroid_distance": 992.7048076885294,
+        "spread_a": 229.9423981514663,
+        "spread_b": 467.7951783981565,
+        "separation_ratio": 2.845496189548933
+      },
+      {
+        "overlap_rank": 38,
+        "digit_a": 0,
+        "digit_b": 4,
+        "centroid_distance": 1300.0298317605225,
+        "spread_a": 453.0928597535611,
+        "spread_b": 399.55120355692964,
+        "separation_ratio": 3.0494080418809317
+      },
+      {
+        "overlap_rank": 39,
+        "digit_a": 0,
+        "digit_b": 9,
+        "centroid_distance": 1373.4049105447637,
+        "spread_a": 453.0928597535611,
+        "spread_b": 407.2792496624506,
+        "separation_ratio": 3.1925835240683926
+      },
+      {
+        "overlap_rank": 40,
+        "digit_a": 1,
+        "digit_b": 6,
+        "centroid_distance": 1098.7958282622533,
+        "spread_a": 229.9423981514663,
+        "spread_b": 438.7811531599913,
+        "separation_ratio": 3.286248334180441
+      },
+      {
+        "overlap_rank": 41,
+        "digit_a": 0,
+        "digit_b": 7,
+        "centroid_distance": 1469.3597450883053,
+        "spread_a": 453.0928597535611,
+        "spread_b": 393.24983987851647,
+        "separation_ratio": 3.472257150034061
+      },
+      {
+        "overlap_rank": 42,
+        "digit_a": 1,
+        "digit_b": 7,
+        "centroid_distance": 1167.7291360292152,
+        "spread_a": 229.9423981514663,
+        "spread_b": 393.24983987851647,
+        "separation_ratio": 3.747572786595054
+      },
+      {
+        "overlap_rank": 43,
+        "digit_a": 1,
+        "digit_b": 9,
+        "centroid_distance": 1209.4225051898086,
+        "spread_a": 229.9423981514663,
+        "spread_b": 407.2792496624506,
+        "separation_ratio": 3.795924100629385
+      },
+      {
+        "overlap_rank": 44,
+        "digit_a": 1,
+        "digit_b": 4,
+        "centroid_distance": 1270.1205872562728,
+        "spread_a": 229.9423981514663,
+        "spread_b": 399.55120355692964,
+        "separation_ratio": 4.035372508344058
+      },
+      {
+        "overlap_rank": 45,
+        "digit_a": 0,
+        "digit_b": 1,
+        "centroid_distance": 1861.0550525774415,
+        "spread_a": 453.0928597535611,
+        "spread_b": 229.9423981514663,
+        "separation_ratio": 5.4493674551605995
+      }
+    ],
+    "predictions": [
+      {
+        "kind": "overlap",
+        "pair": "4 and 9",
+        "overlap_rank": 1,
+        "of_pairs": 45,
+        "centroid_distance": 93.31746474581568,
+        "separation_ratio": 0.2313186478608098,
+        "prediction_held": true,
+        "reason_given": "People use similar strokes writing 4 and 9."
+      },
+      {
+        "kind": "overlap",
+        "pair": "3 and 8",
+        "overlap_rank": 10,
+        "of_pairs": 45,
+        "centroid_distance": 282.4015373353752,
+        "separation_ratio": 0.675415909941885,
+        "prediction_held": true,
+        "reason_given": "People use similar strokes writing 3 and 8."
+      },
+      {
+        "kind": "separation",
+        "pair": "0 and 1",
+        "overlap_rank": 45,
+        "of_pairs": 45,
+        "centroid_distance": 1861.0550525774415,
+        "separation_ratio": 5.4493674551605995,
+        "prediction_held": true,
+        "reason_given": "A 1 is a straight line and a 0 is a circle. It would be really hard to mix them up."
+      }
+    ],
+    "knn": {
+      "accuracy": {
+        "2D": 0.4142,
+        "3D": 0.4604,
+        "784D (all pixels)": 0.9432
+      },
+      "chance_baseline": 0.1,
+      "subsample_size": 10000,
+      "k": 5,
+      "folds": 5,
+      "confusion_matrix_path": "outputs/knn2d_confusion.csv",
+      "confusion_matrix": [
+        [
+          742,
+          0,
+          87,
+          21,
+          3,
+          66,
+          68,
+          1,
+          10,
+          2
+        ],
+        [
+          1,
+          921,
+          19,
+          14,
+          5,
+          10,
+          9,
+          7,
+          14,
+          0
+        ],
+        [
+          125,
+          21,
+          282,
+          177,
+          28,
+          124,
+          112,
+          10,
+          115,
+          6
+        ],
+        [
+          39,
+          29,
+          185,
+          453,
+          14,
+          100,
+          43,
+          6,
+          122,
+          9
+        ],
+        [
+          7,
+          20,
+          23,
+          5,
+          491,
+          32,
+          32,
+          195,
+          11,
+          184
+        ],
+        [
+          125,
+          29,
+          165,
+          138,
+          48,
+          188,
+          155,
+          17,
+          113,
+          22
+        ],
+        [
+          146,
+          22,
+          158,
+          67,
+          41,
+          163,
+          253,
+          10,
+          124,
+          16
+        ],
+        [
+          2,
+          31,
+          20,
+          8,
+          305,
+          16,
+          20,
+          421,
+          7,
+          170
+        ],
+        [
+          74,
+          33,
+          184,
+          178,
+          31,
+          141,
+          167,
+          4,
+          178,
+          10
+        ],
+        [
+          13,
+          18,
+          22,
+          6,
+          382,
+          23,
+          29,
+          287,
+          7,
+          213
+        ]
+      ],
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ]
+    }
+  },
+  "boundary": {
+    "selection_rule": "distance to own class centroid divided by distance to nearest other class centroid, in 2D; one point per (true label, nearest other) combination",
+    "n_above_one": 34272,
+    "pct_above_one": 57.120000000000005,
+    "points": [
+      {
+        "row_index": 9449,
+        "true_label": 2,
+        "nearest_other_class": 9,
+        "distance_to_own_centroid": 915.4982093494971,
+        "distance_to_nearest_other": 4.173520114529415,
+        "boundary_score": 219.35876292109927,
+        "neighbor_labels_2d": [
+          4,
+          9,
+          9,
+          4,
+          7,
+          4,
+          7,
+          9,
+          9,
+          9
+        ],
+        "neighbors_matching_true_label": 0
+      },
+      {
+        "row_index": 59653,
+        "true_label": 0,
+        "nearest_other_class": 7,
+        "distance_to_own_centroid": 1475.3170329981888,
+        "distance_to_nearest_other": 11.860209638834244,
+        "boundary_score": 124.39215476997249,
+        "neighbor_labels_2d": [
+          4,
+          7,
+          7,
+          4,
+          7,
+          9,
+          5,
+          4,
+          4,
+          7
+        ],
+        "neighbors_matching_true_label": 0
+      },
+      {
+        "row_index": 1974,
+        "true_label": 8,
+        "nearest_other_class": 6,
+        "distance_to_own_centroid": 254.60420324267145,
+        "distance_to_nearest_other": 2.2055653937613955,
+        "boundary_score": 115.4371590898362,
+        "neighbor_labels_2d": [
+          5,
+          2,
+          2,
+          6,
+          8,
+          6,
+          6,
+          6,
+          6,
+          2
+        ],
+        "neighbors_matching_true_label": 1
+      }
+    ],
+    "table_path": "outputs/boundary_points.csv"
+  }
+}
