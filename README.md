@@ -55,3 +55,7 @@ A one-hidden-layer ReLU network in PyTorch, with a 60/20/20 split that is fixed
 before preprocessing. Compares hidden widths of 8 and 32 units with learning curves.
 The model is selected on validation RMSE and evaluated once on the test set
 against an ordinary linear-regression baseline.
+
+## License
+
+Copyright (c) 2026 Noemi Magallanes. All rights reserved. This work is **not** open source; see [LICENSE](LICENSE). It may be viewed but not copied, modified, or redistributed without written permission.
